@@ -12,7 +12,11 @@ internal static class DatabaseOptions
             Port = configuration.GetValue<uint>("Database:Port", 3306),
             Database = configuration["Database:Name"] ?? "moneytrack",
             UserID = configuration["Database:User"] ?? "moneytrack",
-            Password = configuration["Database:Password"] ?? string.Empty
+            Password = configuration["Database:Password"] ?? string.Empty,
+            SslMode = configuration.GetValue("Database:SslMode", MySqlSslMode.Preferred),
+            ConnectionTimeout = 15,
+            MaximumPoolSize = configuration.GetValue<uint>("Database:MaximumPoolSize", 20)
         }.ConnectionString;
     }
 }
+
