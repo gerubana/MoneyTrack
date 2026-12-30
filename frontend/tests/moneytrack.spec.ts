@@ -38,7 +38,7 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
   await page.getByTestId('categoryId').click()
   await page.getByRole('option',{name:'測試午餐（支出）',exact:true}).click()
   await page.getByLabel('金額').fill('125.50')
-  await page.locator('input[name=date]').fill('2026-12-29')
+  await page.locator('input[name=date]').fill('2020-12-29')
   await page.getByLabel('備註').fill('前端端到端測試')
   await page.getByRole('button',{name:'儲存'}).click()
   await expect(page.getByText('前端端到端測試')).toBeVisible()
@@ -47,35 +47,43 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
   await page.getByTestId('categoryId').click()
   await page.getByRole('option',{name:'測試薪資（收入）',exact:true}).click()
   await page.getByLabel('金額').fill('1000')
-  await page.locator('input[name=date]').fill('2026-12-29')
+  await page.locator('input[name=date]').fill('2020-12-29')
   await page.getByLabel('備註').fill('收入測試')
   await page.getByRole('button',{name:'儲存'}).click()
   await expect(page.getByTestId('balance')).toHaveText('874.50')
 
-  await page.getByText('前端端到端測試').locator('..').getByRole('button',{name:'編輯'}).click()
+  await page.getByTestId('transaction-row').filter({hasText:'前端端到端測試'}).click()
   await page.getByLabel('金額').fill('150')
   await page.getByRole('button',{name:'儲存'}).click()
   await expect(page.getByTestId('balance')).toHaveText('850.00')
-  await page.getByLabel('開始日期').fill('2026-12-28')
-  await page.getByLabel('結束日期').fill('2026-12-28')
+  await page.getByRole('button',{name:'查詢條件',exact:true}).click()
+  await page.getByRole('button',{name:'日期區間'}).click()
+  await page.getByRole('button',{name:'今日',exact:true}).click()
   await page.getByRole('button',{name:'查詢',exact:true}).click()
   await expect(page.getByText('目前沒有符合條件的記帳紀錄。')).toBeVisible()
   await expect(page.getByTestId('balance')).toHaveText('0.00')
+  await page.getByRole('button',{name:'查詢條件',exact:true}).click()
   await page.getByRole('button',{name:'清除條件'}).click()
   await expect(page.getByTestId('balance')).toHaveText('850.00')
 
+  await page.getByRole('button',{name:'查詢條件',exact:true}).click()
   await page.getByTestId('filterType').click()
   await page.getByRole('option',{name:'支出',exact:true}).click()
   await page.getByRole('button',{name:'查詢',exact:true}).click()
   await expect(page.getByText('收入測試')).toHaveCount(0)
   await expect(page.getByTestId('expense')).toHaveText('150.00')
+  await page.getByRole('button',{name:'查詢條件',exact:true}).click()
   await page.getByRole('button',{name:'清除條件'}).click()
   await expect(page.getByText('收入測試')).toBeVisible()
+  await page.getByRole('button',{name:'查詢條件',exact:true}).click()
+  await page.getByTestId('filterType').click()
+  await page.getByRole('option',{name:'收入',exact:true}).click()
   await page.getByTestId('filterCategory').click()
   await page.getByRole('option',{name:'測試薪資（收入）',exact:true}).click()
   await page.getByRole('button',{name:'查詢',exact:true}).click()
   await expect(page.getByText('前端端到端測試')).toHaveCount(0)
   await expect(page.getByTestId('income')).toHaveText('1,000.00')
+  await page.getByRole('button',{name:'查詢條件',exact:true}).click()
   await page.getByRole('button',{name:'清除條件'}).click()
   await expect(page.getByText('前端端到端測試')).toBeVisible()
   await page.evaluate(() => window.scrollTo(0,0))
@@ -101,6 +109,7 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
     if(route.request().method()==='GET'&&!failed.has(url)){failed.add(url);await route.fulfill({status:401,contentType:'application/json',body:'{}'})}
     else await route.continue()
   })
+  await page.getByRole('button',{name:'查詢條件',exact:true}).click()
   await page.getByRole('button',{name:'查詢',exact:true}).click()
   await expect.poll(()=>failed.size).toBe(2)
   await expect(page.getByText('收入測試')).toBeVisible()
@@ -117,7 +126,8 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
 
   // Cleanup only the test account's own ledger records.
   for (const note of ['前端端到端測試','收入測試']) {
-    await page.getByText(note,{exact:true}).locator('..').getByRole('button',{name:'刪除'}).click()
+    await page.getByTestId('transaction-row').filter({hasText:note}).click()
+    await page.getByRole('button',{name:'刪除',exact:true}).click()
     await page.getByRole('button',{name:'確認刪除'}).click()
     await expect(page.getByText(note,{exact:true})).toHaveCount(0)
   }
@@ -250,3 +260,62 @@ test('language setting updates UI and survives reload', async ({ page }) => {
 
 
 
+
+
+
+test('ledger CSV, transaction pages and password change', async ({ request }) => {
+  const base = process.env.MONEYTRACK_API_URL || 'http://127.0.0.1:8080'
+  const email = `transfer-${randomUUID()}@example.invalid`
+  const password = 'Abcd12!x', newPassword = 'Updated34!x'
+  const csrf = { 'X-MoneyTrack-CSRF': '1' }
+  expect((await request.post(base+'/api/auth/register',{headers:csrf,data:{email,password}})).status()).toBe(201)
+  const login = await request.post(base+'/api/auth/login',{headers:csrf,data:{email,password}})
+  const token = (await login.json()).accessToken
+  const headers = {...csrf, Authorization:`Bearer ${token}`}
+  const csv = 'Date,Type,Category,Amount,Note,Time,Icon\n' + Array.from({length:25},(_,i)=>`2020-01-02,Expense,CSV food,${i+1},"note, ${i+1}",12:30:00,restaurant`).join('\n')
+  expect((await request.post(base+'/api/ledger-data/import',{headers,data:{csv}})).status()).toBe(200)
+  const first = await (await request.get(base+'/api/transactions/page?offset=0&size=20',{headers})).json()
+  const second = await (await request.get(base+'/api/transactions/page?offset=20&size=20',{headers})).json()
+  expect(first.items).toHaveLength(20); expect(first.hasMore).toBe(true)
+  expect(second.items).toHaveLength(5); expect(second.hasMore).toBe(false)
+  expect(first.items[0].categoryIcon).toBe('restaurant'); expect(first.items[0].time).toBe('12:30:00')
+  const exported = await (await request.get(base+'/api/ledger-data/export',{headers})).json()
+  expect(exported.csv).toContain('"note, 25"')
+  expect((await request.post(base+'/api/ledger-data/import',{headers,data:{csv:'Date,Type,Category,Amount,Note\n2020-01-01,Expense,CSV food,-1,bad'}})).status()).toBe(400)
+  expect((await request.post(base+'/api/auth/change-password',{headers,data:{currentPassword:password,newPassword}})).status()).toBe(204)
+  expect((await request.post(base+'/api/auth/login',{headers:csrf,data:{email,password}})).status()).toBe(401)
+  const updated = await request.post(base+'/api/auth/login',{headers:csrf,data:{email,password:newPassword}})
+  expect(updated.status()).toBe(200)
+  const updatedHeaders = {...csrf,Authorization:`Bearer ${(await updated.json()).accessToken}`}
+  for (const row of [...first.items,...second.items]) expect((await request.delete(base+`/api/transactions/${row.id}`,{headers:updatedHeaders})).status()).toBe(204)
+  expect((await request.delete(base+`/api/categories/${first.items[0].categoryId}`,{headers:updatedHeaders})).status()).toBe(204)
+})
+
+test('mobile ledger loads additional records and returns to top', async ({ page, request }) => {
+  const base = process.env.MONEYTRACK_API_URL || 'http://127.0.0.1:8080'
+  const email = `scroll-${randomUUID()}@example.invalid`, password = 'Abcd12!x'
+  const csrf = {'X-MoneyTrack-CSRF':'1'}
+  expect((await request.post(base+'/api/auth/register',{headers:csrf,data:{email,password}})).status()).toBe(201)
+  const logged = await request.post(base+'/api/auth/login',{headers:csrf,data:{email,password}})
+  const headers = {...csrf,Authorization:`Bearer ${(await logged.json()).accessToken}`}
+  const csv = 'Date,Type,Category,Amount,Note\n' + Array.from({length:45},(_,i)=>`2020-01-02,Expense,Scroll,1,Row ${i}`).join('\n')
+  expect((await request.post(base+'/api/ledger-data/import',{headers,data:{csv}})).status()).toBe(200)
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/login')
+  await page.getByLabel('電子郵件').fill(email); await page.getByLabel('密碼').fill(password)
+  await page.getByRole('button',{name:'登入',exact:true}).click()
+  const area = page.getByTestId('records-scroll'), records = page.getByTestId('transaction-row')
+  await expect(records).toHaveCount(20)
+  await page.getByRole('button',{name:'查詢條件'}).click()
+  await area.evaluate(el=>el.scrollTop=el.scrollHeight)
+  await expect(records).toHaveCount(40)
+  await expect(page.getByRole('button',{name:'查詢條件'})).toHaveAttribute('aria-expanded','false')
+  await area.evaluate(el=>el.scrollTop=el.scrollHeight)
+  await expect(records).toHaveCount(45)
+  await page.getByRole('button',{name:'回到頂部'}).click()
+  await expect.poll(()=>area.evaluate(el=>el.scrollTop)).toBe(0)
+  await expect(records).toHaveCount(45)
+  const rows = await (await request.get(base+'/api/transactions',{headers})).json()
+  for (const row of rows) await request.delete(base+`/api/transactions/${row.id}`,{headers})
+  await request.delete(base+`/api/categories/${rows[0].categoryId}`,{headers})
+})
