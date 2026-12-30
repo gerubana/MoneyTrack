@@ -1,0 +1,22 @@
+export async function onRequest({ request, env }) {
+  if (!env.API_ORIGIN || !env.API_ORIGIN_KEY) return new Response('Service unavailable', { status: 503 });
+  let origin;
+  try { origin = new URL(env.API_ORIGIN); } catch { return new Response('Service unavailable', { status: 503 }); }
+  if (origin.protocol !== 'https:' || origin.username || origin.password) return new Response('Service unavailable', { status: 503 });
+  const incoming = new URL(request.url);
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.headers.get('Origin') !== incoming.origin) {
+    return new Response('Forbidden', { status: 403 });
+  }
+  const destination = new URL(incoming.pathname + incoming.search, origin.origin);
+  const headers = new Headers();
+  for (const name of ['Authorization', 'Cookie', 'Content-Type', 'Accept', 'Accept-Language', 'X-MoneyTrack-CSRF']) {
+    const value = request.headers.get(name);
+    if (value !== null) headers.set(name, value);
+  }
+  headers.set('X-MoneyTrack-Origin', env.API_ORIGIN_KEY);
+  headers.set('X-MoneyTrack-Client-IP', request.headers.get('CF-Connecting-IP') || 'unknown');
+  const result = await fetch(destination, { method: request.method, headers, body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body, redirect: 'manual' });
+  const response = new Response(result.body, result);
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}

@@ -1,0 +1,5 @@
+services:
+  api:
+    build: ./backend/MoneyTrack.Api
+    ports:
+      - "127.0.0.1:${PROD_TEST_PORT:-18080}:8080"
