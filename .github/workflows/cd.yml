@@ -68,6 +68,7 @@ jobs:
       - working-directory: frontend
         run: npm ci && npm run build
       - name: Deploy backend over SSH
+        if: vars.MONEYTRACK_DEPLOY_TARGET != 'railway'
         shell: bash
         env:
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -88,6 +89,22 @@ jobs:
           scp -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes deploy/apply.sh deploy/Caddyfile "$target:moneytrack/deploy/"
           printf '%s' "$REGISTRY_TOKEN" | ssh -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" 'docker login ghcr.io --username gerubana --password-stdin'
           ssh -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" "cd ~/moneytrack && bash deploy/apply.sh ghcr.io/gerubana/moneytrack-api:$RELEASE_SHA"
+      - name: Wait for Railway backend revision and health
+        if: vars.MONEYTRACK_DEPLOY_TARGET == 'railway'
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          API_ORIGIN: ${{ vars.RAILWAY_API_ORIGIN }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if [[ "$(curl --fail --silent --max-time 15 "$API_ORIGIN/version" || true)" == "$RELEASE_SHA" ]] && curl --fail --silent --max-time 15 "$API_ORIGIN/health" >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo 'Railway release did not become healthy'
+          exit 1
       - name: Upload frontend to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
