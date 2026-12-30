@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend build and unit tests
+        run: dotnet test MoneyTrack.slnx --configuration Release
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Create disposable test configuration
+        shell: bash
+        run: |
+          cp .env.example .env
+          sed -i '/^MYSQL_PASSWORD=/d; /^MYSQL_ROOT_PASSWORD=/d; /^JWT_SIGNING_KEY=/d' .env
+          printf 'MYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\nJWT_SIGNING_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" "$(openssl rand -base64 32)" >> .env
+          docker compose config --quiet
+      - name: Docker build and health checks
+        run: docker compose up --build -d --wait
+      - name: API integration and security tests
+        shell: pwsh
+        run: |
+          ./scripts/smoke-test.ps1
+          ./scripts/test-ledger-api.ps1
+          ./scripts/test-auth-api.ps1
+          ./scripts/test-auth-security.ps1
+      - name: Validate generated API contract
+        working-directory: frontend
+        shell: bash
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/generated
+          test -z "$(git status --porcelain -- src/api/generated)"
+          npm run build
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Browser end-to-end tests
+        working-directory: frontend
+        env:
+          MONEYTRACK_BROWSER: chromium
+        run: npm run test:e2e
+      - name: Docker diagnostics
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --no-color --tail=100
+      - name: Stop test services
+        if: always()
+        run: docker compose down
