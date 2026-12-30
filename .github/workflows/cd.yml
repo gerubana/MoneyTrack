@@ -105,6 +105,24 @@ jobs:
           done
           echo 'Railway release did not become healthy'
           exit 1
+      - name: Ensure Cloudflare Pages project exists
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          authorization="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --header "$authorization" "$endpoint/moneytrack")
+          if [[ "$status" == 404 ]]; then
+            curl --fail --silent --show-error --output /dev/null --header "$authorization" \
+              --header 'Content-Type: application/json' \
+              --data '{"name":"moneytrack","production_branch":"main"}' "$endpoint"
+          else
+            test "$status" = 200
+          fi
       - name: Upload frontend to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
