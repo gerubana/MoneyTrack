@@ -23,3 +23,11 @@ public sealed class LoginRequest
 public sealed record TokenResponse(string AccessToken, DateTime ExpiresAtUtc);
 public sealed record UserResponse(string Id, string Email, IList<string> Roles, bool IsGuest, string? Locale);
 
+
+public sealed class ChangePasswordRequest
+{
+    [Required, StringLength(128)]
+    public string CurrentPassword { get; init; } = string.Empty;
+    [Required, StringLength(128, MinimumLength = 8)]
+    public string NewPassword { get; init; } = string.Empty;
+}

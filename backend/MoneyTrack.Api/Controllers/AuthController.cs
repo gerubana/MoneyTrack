@@ -114,6 +114,25 @@ public sealed class AuthController(
         return session.Access;
     }
 
+    [HttpPost("change-password")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        if (!HasCsrfHeader()) return BadRequest("Required request header is missing.");
+        var user = await users.FindByIdAsync(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
+        if (user is null || user.IsGuest) return Forbid();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded) return IdentityError(result);
+        var currentSession = User.FindFirstValue(JwtTokenOptions.SessionClaim);
+        var now = DateTime.UtcNow;
+        await db.RefreshSessions.Where(session => session.UserId == user.Id && session.Id != currentSession && session.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.RevokedAtUtc, now), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("refresh")]
     [AllowAnonymous]
     public async Task<ActionResult<TokenResponse>> Refresh(CancellationToken cancellationToken)
