@@ -1,5 +1,7 @@
 # MoneyTrack
 
+[![CI](https://github.com/gerubana/MoneyTrack/actions/workflows/ci.yml/badge.svg)](https://github.com/gerubana/MoneyTrack/actions/workflows/ci.yml)
+
 MoneyTrack 是一套個人記帳管理系統，也是以 ASP.NET Core、Vue 3 與 MySQL 建構的全端作品集專案。提供訪客直接使用、會員跨裝置記帳、分類管理、收支統計以及繁體中文與英文介面，並以行動 App 風格設計響應式網頁。
 
 ## 功能
@@ -20,7 +22,7 @@ MoneyTrack 是一套個人記帳管理系統，也是以 ASP.NET Core、Vue 3 �
 | Database | MySQL 8.4、EF Core Migration |
 | API contract | ASP.NET Core OpenAPI、Swagger UI、Hey API Code Generator |
 | Infrastructure | Docker Compose、Nginx、Persistent Volume、Health Check |
-| Tests | PowerShell API integration tests、Playwright E2E |
+| Tests | xUnit、PowerShell API integration tests、Playwright E2E、GitHub Actions |
 
 ## 系統架構
 
@@ -139,7 +141,7 @@ MoneyTrack/
 
 ## 測試
 
-在 Compose 服務運作中執行：
+單元測試可直接執行 `dotnet test MoneyTrack.slnx --configuration Release`。整合與瀏覽器測試需要啟動 Docker Compose。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/smoke-test.ps1
@@ -154,6 +156,8 @@ npm run test:e2e
 
 測試結果：.NET 與 Vue build 通過、Docker 三個服務 healthy、記帳 API 17 組、會員 API 18 組、安全測試 5 組、Playwright E2E 4 項及冒煙測試通過。
 
+GitHub Actions 於 main push 與 pull request 自動建置、啟動測試容器、執行 API 與瀏覽器測試，並檢查 OpenAPI 生成檔與 Git 版本是否一致。
+
 ## 技術文件
 
 - [API 規格](docs/API.md)
@@ -163,3 +167,4 @@ npm run test:e2e
 ## 開發狀態
 
 目前提供本機 Docker Compose 開發環境，公開 Demo 尚未部署。
+
