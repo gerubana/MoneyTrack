@@ -1,0 +1,252 @@
+import { expect, test, request as apiRequest } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+
+test('register, login, categories, ledger, refresh, filter and logout', async ({ page }) => {
+  const email = `phase04-${randomUUID()}@example.invalid`
+  const password = 'Phase04-Test!1234'
+  await page.goto('/ledger')
+  await expect(page).toHaveURL(/\/ledger$/)
+  await page.getByRole('tab',{name:'帳戶'}).click()
+  await page.getByRole('link',{name:'註冊',exact:true}).click()
+  await page.getByLabel('電子郵件').fill(email)
+  await page.getByLabel('密碼').fill(password)
+  await page.getByRole('button',{name:'註冊並登入'}).click()
+  await expect(page).toHaveURL(/\/ledger$/)
+  await expect(page.getByRole('heading',{name:'收支記帳'})).toBeVisible()
+  await expect(page.getByRole('link',{name:'建立分類'})).toBeVisible()
+
+  await page.getByRole('tab',{name:'分類管理'}).click()
+  await page.getByRole('button',{name:'新增分類'}).click()
+  await page.getByLabel('分類名稱').fill('測試餐飲')
+  await page.getByTestId('categoryType').click()
+  await page.getByRole('option',{name:'支出',exact:true}).click()
+  await page.getByRole('button',{name:'儲存'}).click()
+  await expect(page.getByText('測試餐飲',{exact:true})).toBeVisible()
+  await page.getByTestId('category-row').filter({hasText:'測試餐飲'}).getByRole('button',{name:'編輯'}).click()
+  await page.getByLabel('分類名稱').fill('測試午餐')
+  await page.getByRole('button',{name:'儲存'}).click()
+  await expect(page.getByText('測試午餐',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'新增分類'}).click()
+  await page.getByLabel('分類名稱').fill('測試薪資')
+  await page.getByTestId('categoryType').click()
+  await page.getByRole('option',{name:'收入',exact:true}).click()
+  await page.getByRole('button',{name:'儲存'}).click()
+  await expect(page.getByText('測試薪資',{exact:true})).toBeVisible()
+
+  await page.getByRole('tab',{name:'收支記帳'}).click()
+  await page.getByRole('button',{name:'新增記帳'}).click()
+  await page.getByTestId('categoryId').click()
+  await page.getByRole('option',{name:'測試午餐（支出）',exact:true}).click()
+  await page.getByLabel('金額').fill('125.50')
+  await page.locator('input[name=date]').fill('2026-12-29')
+  await page.getByLabel('備註').fill('前端端到端測試')
+  await page.getByRole('button',{name:'儲存'}).click()
+  await expect(page.getByText('前端端到端測試')).toBeVisible()
+  await expect(page.getByTestId('expense')).toHaveText('125.50')
+  await page.getByRole('button',{name:'新增記帳'}).click()
+  await page.getByTestId('categoryId').click()
+  await page.getByRole('option',{name:'測試薪資（收入）',exact:true}).click()
+  await page.getByLabel('金額').fill('1000')
+  await page.locator('input[name=date]').fill('2026-12-29')
+  await page.getByLabel('備註').fill('收入測試')
+  await page.getByRole('button',{name:'儲存'}).click()
+  await expect(page.getByTestId('balance')).toHaveText('874.50')
+
+  await page.getByText('前端端到端測試').locator('..').getByRole('button',{name:'編輯'}).click()
+  await page.getByLabel('金額').fill('150')
+  await page.getByRole('button',{name:'儲存'}).click()
+  await expect(page.getByTestId('balance')).toHaveText('850.00')
+  await page.getByLabel('開始日期').fill('2026-12-28')
+  await page.getByLabel('結束日期').fill('2026-12-28')
+  await page.getByRole('button',{name:'查詢',exact:true}).click()
+  await expect(page.getByText('目前沒有符合條件的記帳紀錄。')).toBeVisible()
+  await expect(page.getByTestId('balance')).toHaveText('0.00')
+  await page.getByRole('button',{name:'清除條件'}).click()
+  await expect(page.getByTestId('balance')).toHaveText('850.00')
+
+  await page.getByTestId('filterType').click()
+  await page.getByRole('option',{name:'支出',exact:true}).click()
+  await page.getByRole('button',{name:'查詢',exact:true}).click()
+  await expect(page.getByText('收入測試')).toHaveCount(0)
+  await expect(page.getByTestId('expense')).toHaveText('150.00')
+  await page.getByRole('button',{name:'清除條件'}).click()
+  await expect(page.getByText('收入測試')).toBeVisible()
+  await page.getByTestId('filterCategory').click()
+  await page.getByRole('option',{name:'測試薪資（收入）',exact:true}).click()
+  await page.getByRole('button',{name:'查詢',exact:true}).click()
+  await expect(page.getByText('前端端到端測試')).toHaveCount(0)
+  await expect(page.getByTestId('income')).toHaveText('1,000.00')
+  await page.getByRole('button',{name:'清除條件'}).click()
+  await expect(page.getByText('前端端到端測試')).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0,0))
+  await page.screenshot({path:'test-results/ledger-desktop.png'})
+  await page.setViewportSize({width:390,height:844})
+  await expect(page.getByRole('tab',{name:'帳戶'})).toBeInViewport()
+  await expect(page.getByText('收入測試',{exact:true})).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0,0))
+  await page.screenshot({path:'test-results/ledger-mobile.png'})
+  await page.getByRole('tab',{name:'分類管理'}).click()
+  await expect(page.getByRole('heading',{name:'分類管理'})).toBeVisible()
+  await page.getByRole('tab',{name:'收支記帳'}).click()
+  await expect(page.getByTestId('balance')).toHaveText('850.00')
+  await page.setViewportSize({width:1280,height:900})
+
+  // Inject one 401 per ledger request. Real refresh endpoint must rotate one cookie
+  // and all rejected requests retry via the generated Axios interceptor.
+  let refreshes=0
+  const failed=new Set<string>()
+  page.on('request',r=>{if(r.url().includes('/api/auth/refresh'))refreshes++})
+  await page.route('**/api/transactions**',async route=>{
+    const url=route.request().url()
+    if(route.request().method()==='GET'&&!failed.has(url)){failed.add(url);await route.fulfill({status:401,contentType:'application/json',body:'{}'})}
+    else await route.continue()
+  })
+  await page.getByRole('button',{name:'查詢',exact:true}).click()
+  await expect.poll(()=>failed.size).toBe(2)
+  await expect(page.getByText('收入測試')).toBeVisible()
+  await expect(page.getByTestId('balance')).toHaveText('850.00')
+  expect(refreshes).toBe(1)
+  await page.unrouteAll()
+  // Reload restores the session from HttpOnly refresh cookie, while JWT stays in memory.
+  await page.reload()
+  await expect(page.getByTestId('balance')).toHaveText('850.00')
+  await expect(page.getByText('收入測試')).toBeVisible()
+  const cookies = await page.context().cookies()
+  expect(cookies.find(c=>c.name==='moneytrack_refresh')?.httpOnly).toBe(true)
+  expect(await page.evaluate(()=>Object.keys(localStorage).length)).toBe(0)
+
+  // Cleanup only the test account's own ledger records.
+  for (const note of ['前端端到端測試','收入測試']) {
+    await page.getByText(note,{exact:true}).locator('..').getByRole('button',{name:'刪除'}).click()
+    await page.getByRole('button',{name:'確認刪除'}).click()
+    await expect(page.getByText(note,{exact:true})).toHaveCount(0)
+  }
+  await page.getByRole('tab',{name:'分類管理'}).click()
+  for(const category of ['測試午餐','測試薪資']){
+    await page.getByTestId('category-row').filter({hasText:category}).getByRole('button',{name:'刪除'}).click()
+    await page.getByRole('button',{name:'確認刪除'}).click()
+    await expect(page.getByText(category,{exact:true})).toHaveCount(0)
+  }
+  await page.getByRole('tab',{name:'帳戶'}).click()
+  await page.getByRole('button',{name:'登出'}).click()
+  await expect(page).toHaveURL(/\/ledger$/)
+  await page.goto('/ledger')
+  await expect(page).toHaveURL(/\/ledger$/)
+  await page.getByRole('tab',{name:'帳戶'}).click()
+  await page.getByRole('link',{name:'登入',exact:true}).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await page.getByLabel('電子郵件').fill(email)
+  await page.getByLabel('密碼').fill('wrong-password')
+  await page.getByRole('button',{name:'登入',exact:true}).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.getByLabel('密碼').fill(password)
+  await page.getByRole('button',{name:'登入',exact:true}).click()
+  await expect(page).toHaveURL(/\/ledger$/)
+  await page.getByRole('tab',{name:'帳戶'}).click()
+  await page.getByRole('button',{name:'登出'}).click()
+  await expect(page).toHaveURL(/\/ledger$/)
+})
+
+test('OpenAPI and Swagger UI', async ({ request, page }) => {
+  const base = process.env.MONEYTRACK_API_URL || 'http://127.0.0.1:8080'
+  const response = await request.get(base+'/openapi/v1.json')
+  expect(response.ok()).toBeTruthy()
+  const doc = await response.json()
+  expect(doc.components.schemas.TransactionType.enum).toEqual(['Income','Expense'])
+  expect(doc.paths['/api/transactions'].post.security).toEqual([{Bearer:[]}])
+  expect(doc.paths['/api/auth/login'].post.parameters).toEqual(expect.arrayContaining([expect.objectContaining({name:'X-MoneyTrack-CSRF',required:true})]))
+  await page.goto(base+'/swagger/index.html')
+  await expect(page.getByRole('heading',{name:'MoneyTrack API'})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Authorize',exact:true}).first()).toBeVisible()
+})
+
+
+
+
+
+
+test('guest books stay separate from existing members and new registration transfers guest records', async () => {
+  const baseURL = process.env.MONEYTRACK_API_URL || 'http://127.0.0.1:8080'
+  const a = await apiRequest.newContext({ baseURL, extraHTTPHeaders: { 'X-MoneyTrack-CSRF': '1' } })
+  const b = await apiRequest.newContext({ baseURL, extraHTTPHeaders: { 'X-MoneyTrack-CSRF': '1' } })
+  const device2 = await apiRequest.newContext({ baseURL, extraHTTPHeaders: { 'X-MoneyTrack-CSRF': '1' } })
+  const password = 'Abcd12!x'
+  const email = `member-${randomUUID()}@example.invalid`
+  const newEmail = `guest-${randomUUID()}@example.invalid`
+  const headers = (token: string) => ({Authorization: `Bearer ${token}`})
+  const token = async (context: typeof a, path: string, data?: object) => {
+    const response = await context.post(path, {data})
+    expect(response.ok()).toBeTruthy()
+    return (await response.json()).accessToken as string
+  }
+  try {
+    let guest = await token(a, '/api/auth/guest')
+    let otherGuest = await token(b, '/api/auth/guest')
+    const category = await a.post('/api/categories',{headers:headers(guest),data:{name:'Guest category',type:'Expense'}})
+    expect(category.status()).toBe(201)
+    const categoryId=(await category.json()).id
+    const entry=await a.post('/api/transactions',{headers:headers(guest),data:{categoryId,amount:50,date:'2026-12-30',note:'Guest-only'}})
+    expect(entry.status()).toBe(201)
+    const entryId=(await entry.json()).id
+    expect(await (await b.get('/api/transactions',{headers:headers(otherGuest)})).json()).toEqual([])
+    expect((await a.put('/api/localization/preference',{headers:headers(guest),data:{locale:'en-US'}})).status()).toBe(204)
+    expect((await a.get('/api/localization?locale=ja-JP')).ok()).toBeTruthy()
+    expect((await (await a.get('/api/localization?locale=ja-JP')).json()).locale).toBe('zh-TW')
+    expect((await (await a.get('/api/localization?locale=en-US')).json()).messages['nav.ledger']).toBe('Transactions')
+    const memberRegister=await device2.post('/api/auth/register',{data:{email,password}})
+    expect(memberRegister.status()).toBe(201)
+    const memberDevice2=await token(device2,'/api/auth/login',{email,password})
+    expect((await device2.put('/api/localization/preference',{headers:headers(memberDevice2),data:{locale:'zh-TW'}})).status()).toBe(204)
+    const member=await token(a,'/api/auth/login',{email,password})
+    const profile=await (await a.get('/api/auth/me',{headers:headers(member)})).json()
+    expect(profile.isGuest).toBe(false)
+    expect(profile.locale).toBe('zh-TW')
+    expect(await (await a.get('/api/transactions',{headers:headers(member)})).json()).toEqual([])
+    expect((await a.get(`/api/transactions/${entryId}`,{headers:headers(member)})).status()).toBe(404)
+    expect((await a.post('/api/auth/logout')).status()).toBe(204)
+    guest=await token(a,'/api/auth/guest')
+    const guestProfile=await (await a.get('/api/auth/me',{headers:headers(guest)})).json()
+    expect(guestProfile.isGuest).toBe(true)
+    expect(guestProfile.locale).toBe('en-US')
+    expect((await a.get(`/api/transactions/${entryId}`,{headers:headers(guest)})).status()).toBe(200)
+
+    // New registration transfers the visitor's existing records and persisted locale.
+    expect((await a.post('/api/auth/register',{data:{email:newEmail,password}})).status()).toBe(201)
+    const registered=await token(a,'/api/auth/login',{email:newEmail,password})
+    expect((await (await a.get('/api/auth/me',{headers:headers(registered)})).json()).locale).toBe('en-US')
+    expect((await a.get(`/api/transactions/${entryId}`,{headers:headers(registered)})).status()).toBe(200)
+    expect((await a.get('/api/auth/me',{headers:headers(guest)})).status()).toBe(401)
+    const registeredOnOtherDevice = await token(b, '/api/auth/login',{email:newEmail,password})
+    expect((await (await b.get('/api/auth/me',{headers:headers(registeredOnOtherDevice)})).json()).locale).toBe('en-US')
+    expect((await b.get(`/api/transactions/${entryId}`,{headers:headers(registeredOnOtherDevice)})).status()).toBe(200)
+    await b.post('/api/auth/logout')
+    expect((await a.delete(`/api/transactions/${entryId}`,{headers:headers(registered)})).status()).toBe(204)
+    expect((await a.delete(`/api/categories/${categoryId}`,{headers:headers(registered)})).status()).toBe(204)
+    await a.post('/api/auth/logout')
+    await device2.post('/api/auth/logout')
+  } finally {
+    await a.dispose(); await b.dispose(); await device2.dispose()
+  }
+})
+
+test('language setting updates UI and survives reload', async ({ page }) => {
+  await page.goto('/ledger')
+  await expect(page.getByRole('heading',{name:'收支記帳'})).toBeVisible()
+  await page.getByRole('tab',{name:'帳戶'}).click()
+  await page.getByTestId('language-select').click()
+  await page.getByRole('option',{name:'English',exact:true}).click()
+  await expect(page.getByRole('heading',{name:'Account'})).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading',{name:'Account'})).toBeVisible()
+  await page.getByRole('tab',{name:'Transactions'}).click()
+  await expect(page.getByRole('heading',{name:'Transactions',level:1})).toBeVisible()
+  await page.getByRole('tab',{name:'Account'}).click()
+  await page.getByTestId('language-select').click()
+  await page.getByRole('option',{name:'繁體中文',exact:true}).click()
+  await expect(page.getByRole('heading',{name:'帳戶'})).toBeVisible()
+})
+
+
+
+
+

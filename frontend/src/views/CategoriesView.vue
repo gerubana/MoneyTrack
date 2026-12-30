@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { categoriesCreate, categoriesDelete, categoriesGetAll, categoriesUpdate } from '../api/generated/sdk.gen'
+import type { CategoryResponse, TransactionType } from '../api/generated/types.gen'
+import { errorMessage } from '../api/errors'
+import { useLocaleStore } from '../stores/locale'
+const { t } = useLocaleStore()
+
+const categories = ref<CategoryResponse[]>([])
+const error = ref('')
+const formError = ref('')
+const loading = ref(false)
+const busy = ref(false)
+const dialog = ref(false)
+const editId = ref<number | string | null>(null)
+const deleting = ref<CategoryResponse | null>(null)
+const form = ref<{ name: string; type: TransactionType }>({ name: '', type: 'Expense' })
+
+const typeOptions = computed(() => [
+  { label: t('ledger.income'), value: 'Income' },
+  { label: t('ledger.expense'), value: 'Expense' },
+] as const)
+
+const groups = computed(() => typeOptions.value.map(option => ({
+  ...option, categories: categories.value.filter(category => category.type === option.value),
+})))
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    categories.value = (await categoriesGetAll({ throwOnError: true })).data
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+function open(category?: CategoryResponse) {
+  formError.value = ''
+  editId.value = category?.id ?? null
+  form.value = category ? { name: category.name, type: category.type } : { name: '', type: 'Expense' }
+  dialog.value = true
+}
+
+async function save() {
+  busy.value = true
+  formError.value = ''
+  const body = { ...form.value, name: form.value.name.trim() }
+  try {
+    if (editId.value === null) await categoriesCreate({ body, throwOnError: true })
+    else await categoriesUpdate({ path: { id: Number(editId.value) }, body, throwOnError: true })
+    dialog.value = false
+    await load()
+  } catch (e) {
+    formError.value = errorMessage(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function remove() {
+  if (!deleting.value) return
+  busy.value = true
+  formError.value = ''
+  try {
+    await categoriesDelete({ path: { id: Number(deleting.value.id) }, throwOnError: true })
+    deleting.value = null
+    await load()
+  } catch (e) {
+    formError.value = errorMessage(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <header class="page-head row items-center justify-between q-col-gutter-sm q-mb-lg">
+    <div>
+      <h1>{{t('nav.categories')}}</h1>
+      <p>{{t('category.subtitle')}}</p>
+    </div>
+    <div><q-btn unelevated color="primary" :label="'＋ ' + t('category.add')" @click="open()" /></div>
+  </header>
+
+  <q-banner v-if="error" rounded class="bg-red-1 text-negative q-mb-md" role="alert">{{ error }}</q-banner>
+  <div v-if="loading" class="text-center q-pa-xl"><q-spinner size="24px" /> {{t('common.loading')}}</div>
+  <div v-else class="row q-col-gutter-md">
+    <div v-for="group in groups" :key="group.value" class="col-12 col-md-6">
+      <q-card flat bordered class="panel">
+        <q-card-section class="row items-center justify-between">
+          <h2>{{t(group.value==='Income'?'category.income':'category.expense')}}</h2>
+          <q-badge rounded :color="group.value === 'Income' ? 'green-1' : 'red-1'"
+            :text-color="group.value === 'Income' ? 'primary' : 'negative'" :label="group.categories.length + ' ' + t('category.count')" />
+        </q-card-section>
+        <q-card-section v-if="!group.categories.length" class="text-center muted q-py-xl">{{t('category.empty')}}</q-card-section>
+        <q-list v-else separator class="q-px-md">
+          <q-item v-for="category in group.categories" :key="category.id" data-testid="category-row" class="q-py-md">
+            <q-item-section><q-item-label>{{ category.name }}</q-item-label></q-item-section>
+            <q-item-section side>
+              <div class="row q-gutter-xs">
+                <q-btn outline size="sm" color="primary" :label="t('common.edit')" @click="open(category)" />
+                <q-btn flat size="sm" color="negative" :label="t('common.delete')" @click="formError = ''; deleting = category" />
+              </div>
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card>
+    </div>
+  </div>
+
+  <q-dialog v-model="dialog" :persistent="busy">
+    <q-card class="dialog">
+      <q-card-section><h2>{{ editId === null ? t('category.add') : t('category.edit') }}</h2></q-card-section>
+      <q-card-section>
+        <q-form class="q-gutter-y-md" @submit="save">
+          <q-banner v-if="formError" rounded role="alert" class="bg-red-1 text-negative">{{ formError }}</q-banner>
+          <q-input v-model="form.name" outlined :label="t('category.name')" :aria-label="t('category.name')" name="categoryName"
+            maxlength="80" lazy-rules :rules="[v => !!v?.trim() || t('category.nameRequired')]" />
+          <q-select v-model="form.type" outlined :label="t('category.type')" :options="typeOptions" emit-value map-options
+            :disable="editId !== null" data-testid="categoryType" />
+          <div class="row justify-end q-gutter-sm">
+            <q-btn flat :label="t('common.cancel')" :disable="busy" @click="dialog = false" />
+            <q-btn unelevated color="primary" :label="t('common.save')" type="submit" :loading="busy" />
+          </div>
+        </q-form>
+      </q-card-section>
+    </q-card>
+  </q-dialog>
+
+  <q-dialog :model-value="!!deleting" :persistent="busy" @update:model-value="value => { if (!value && !busy) deleting = null }">
+    <q-card class="dialog">
+      <q-card-section>
+        <h2>{{t('category.delete')}}</h2>
+        <p class="q-mt-md">{{t('common.confirm')}} {{ deleting?.name }}</p>
+        <q-banner v-if="formError" rounded role="alert" class="bg-red-1 text-negative q-mt-md">{{ formError }}</q-banner>
+      </q-card-section>
+      <q-card-actions align="right">
+        <q-btn flat :label="t('common.cancel')" :disable="busy" @click="deleting = null" />
+        <q-btn unelevated color="negative" :label="t('common.confirmDelete')" :loading="busy" @click="remove" />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+</template>
+
