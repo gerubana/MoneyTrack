@@ -1,0 +1,22 @@
+.env
+.env.*
+!.env.example
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+.vs/
+
+.local-dotnet/
+**/.npm-cache/
+frontend/test-results/
+frontend/playwright-report/
+
+# Local phase study notes
+/docs/tutorials/
+.vscode/launch.json
+/AGENTS.md
+/PROGRESS.md
+/REQUIREMENTS.md
+/docs/BACKEND_GUIDE.md
+/docs/BACKEND_MAP.md
