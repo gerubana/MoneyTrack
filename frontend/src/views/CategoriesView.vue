@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { matAdd, matEdit, matDelete, matClose, matSave } from '@quasar/extras/material-icons'
+import { categoryIcons, categoryIcon } from '../categoryIcons'
 import { categoriesCreate, categoriesDelete, categoriesGetAll, categoriesUpdate } from '../api/generated/sdk.gen'
 import type { CategoryResponse, TransactionType } from '../api/generated/types.gen'
 import { errorMessage } from '../api/errors'
@@ -14,7 +16,7 @@ const busy = ref(false)
 const dialog = ref(false)
 const editId = ref<number | string | null>(null)
 const deleting = ref<CategoryResponse | null>(null)
-const form = ref<{ name: string; type: TransactionType }>({ name: '', type: 'Expense' })
+const form = ref<{ name: string; type: TransactionType; icon: string }>({ name: '', type: 'Expense', icon: 'category' })
 
 const typeOptions = computed(() => [
   { label: t('ledger.income'), value: 'Income' },
@@ -40,7 +42,7 @@ async function load() {
 function open(category?: CategoryResponse) {
   formError.value = ''
   editId.value = category?.id ?? null
-  form.value = category ? { name: category.name, type: category.type } : { name: '', type: 'Expense' }
+  form.value = category ? { name: category.name, type: category.type, icon: category.icon } : { name: '', type: 'Expense', icon: 'category' }
   dialog.value = true
 }
 
@@ -84,7 +86,7 @@ onMounted(load)
       <h1>{{t('nav.categories')}}</h1>
       <p>{{t('category.subtitle')}}</p>
     </div>
-    <div><q-btn unelevated color="primary" :label="'＋ ' + t('category.add')" @click="open()" /></div>
+    <div><q-btn unelevated color="primary" :icon="matAdd" round :aria-label="t('category.add')" @click="open()" /></div>
   </header>
 
   <q-banner v-if="error" rounded class="bg-red-1 text-negative q-mb-md" role="alert">{{ error }}</q-banner>
@@ -100,11 +102,11 @@ onMounted(load)
         <q-card-section v-if="!group.categories.length" class="text-center muted q-py-xl">{{t('category.empty')}}</q-card-section>
         <q-list v-else separator class="q-px-md">
           <q-item v-for="category in group.categories" :key="category.id" data-testid="category-row" class="q-py-md">
-            <q-item-section><q-item-label>{{ category.name }}</q-item-label></q-item-section>
+            <q-item-section avatar><q-icon :name="categoryIcon(category.icon)"/></q-item-section><q-item-section><q-item-label>{{ category.name }}</q-item-label></q-item-section>
             <q-item-section side>
               <div class="row q-gutter-xs">
-                <q-btn outline size="sm" color="primary" :label="t('common.edit')" @click="open(category)" />
-                <q-btn flat size="sm" color="negative" :label="t('common.delete')" @click="formError = ''; deleting = category" />
+                <q-btn outline size="sm" color="primary" :icon="matEdit" round :aria-label="t('common.edit')" @click="open(category)" />
+                <q-btn flat size="sm" color="negative" :icon="matDelete" round :aria-label="t('common.delete')" @click="formError = ''; deleting = category" />
               </div>
             </q-item-section>
           </q-item>
@@ -123,9 +125,9 @@ onMounted(load)
             maxlength="80" lazy-rules :rules="[v => !!v?.trim() || t('category.nameRequired')]" />
           <q-select v-model="form.type" outlined :label="t('category.type')" :options="typeOptions" emit-value map-options
             :disable="editId !== null" data-testid="categoryType" />
-          <div class="row justify-end q-gutter-sm">
-            <q-btn flat :label="t('common.cancel')" :disable="busy" @click="dialog = false" />
-            <q-btn unelevated color="primary" :label="t('common.save')" type="submit" :loading="busy" />
+          <div class="text-caption">{{t('category.icon')}}</div><div class="row q-gutter-xs"><q-btn v-for="(icon,key) in categoryIcons" :key="key" round dense :flat="form.icon!==key" :color="form.icon===key?'primary':'grey-7'" :icon="icon" :aria-label="key" @click="form.icon=key"><q-tooltip>{{key}}</q-tooltip></q-btn></div><div class="row justify-end q-gutter-sm">
+            <q-btn flat :icon="matClose" round :aria-label="t('common.cancel')" :disable="busy" @click="dialog = false" />
+            <q-btn unelevated color="primary" :icon="matSave" round :aria-label="t('common.save')" type="submit" :loading="busy" />
           </div>
         </q-form>
       </q-card-section>
@@ -140,10 +142,9 @@ onMounted(load)
         <q-banner v-if="formError" rounded role="alert" class="bg-red-1 text-negative q-mt-md">{{ formError }}</q-banner>
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn flat :label="t('common.cancel')" :disable="busy" @click="deleting = null" />
-        <q-btn unelevated color="negative" :label="t('common.confirmDelete')" :loading="busy" @click="remove" />
+        <q-btn flat :icon="matClose" round :aria-label="t('common.cancel')" :disable="busy" @click="deleting = null" />
+        <q-btn unelevated color="negative" :icon="matDelete" round :aria-label="t('common.confirmDelete')" :loading="busy" @click="remove" />
       </q-card-actions>
     </q-card>
   </q-dialog>
 </template>
-

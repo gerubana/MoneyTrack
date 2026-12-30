@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useAuthStore } from '../stores/auth'
 import { useLocaleStore } from '../stores/locale'
-import { matAccountCircle, matCategory, matReceiptLong } from '@quasar/extras/material-icons'
+import { matAccountCircle, matCategory, matReceiptLong, matSync } from '@quasar/extras/material-icons'
 const auth = useAuthStore()
 const locale = useLocaleStore()
 </script>
@@ -11,7 +11,7 @@ const locale = useLocaleStore()
     <q-header bordered class="bg-white text-dark">
       <q-toolbar class="app-toolbar">
         <q-toolbar-title class="brand"><span class="brand-icon">M</span> MoneyTrack</q-toolbar-title>
-        <q-btn v-if="auth.isGuest" flat color="primary" :label="locale.t('auth.sync')" :to="{name:'account'}"/>
+        <q-btn v-if="auth.isGuest" flat color="primary" :icon="matSync" round :aria-label="locale.t('auth.sync')" :to="{name:'account'}"/>
         <q-btn v-else flat round color="primary" :icon="matAccountCircle" :aria-label="locale.t('nav.profile')" :to="{name:'account'}"/>
       </q-toolbar>
     </q-header>

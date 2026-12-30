@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { matLogin, matPersonAdd, matPersonOutline } from '@quasar/extras/material-icons'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
@@ -56,14 +57,13 @@ async function submit() {
           :rules="[v => !!v || t('auth.passwordRequired'), v => !register || v.length >= 8 || t('auth.passwordHint')]" />
         <p v-if="register" class="muted">{{ t('auth.passwordHint') }}</p>
         <q-btn color="primary" unelevated class="full-width" type="submit" :loading="busy"
-          :label="register ? t('auth.registerLogin') : t('auth.login')" />
+          :icon="register ? matPersonAdd : matLogin" :aria-label="register ? t('auth.registerLogin') : t('auth.login')" />
         <p class="muted">
           {{ register ? t('auth.haveAccount') : t('auth.noAccount') }}
           <router-link :to="{ name: register ? 'login' : 'register' }">{{ register ? t('auth.login') : t('auth.register') }}</router-link>
         </p>
-        <q-btn flat color="primary" :label="t('auth.continueGuest')" :to="{name:'ledger'}" />
+        <q-btn flat color="primary" :icon="matPersonOutline" :aria-label="t('auth.continueGuest')" :to="{name:'ledger'}" />
       </q-form>
     </section>
   </main>
 </template>
-

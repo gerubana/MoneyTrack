@@ -7,17 +7,36 @@ export type ClientOptions = {
 export type CategoryRequest = {
     name: string;
     type: null | TransactionType;
+    icon?: null | string;
 };
 
 export type CategoryResponse = {
     id: number | string;
     name: string;
     type: TransactionType;
+    icon: string;
+};
+
+export type ChangePasswordRequest = {
+    currentPassword: string;
+    newPassword: string;
 };
 
 export type LanguageOption = {
     code: string;
     name: string;
+};
+
+export type LedgerCsvResponse = {
+    csv: string;
+};
+
+export type LedgerImportRequest = {
+    csv: string;
+};
+
+export type LedgerImportResponse = {
+    imported: number | string;
 };
 
 export type LocaleRequest = {
@@ -53,10 +72,16 @@ export type TokenResponse = {
     expiresAtUtc: string;
 };
 
+export type TransactionPage = {
+    items: Array<TransactionResponse>;
+    hasMore: boolean;
+};
+
 export type TransactionRequest = {
     categoryId?: number | string;
     amount?: number | string;
     date: null | string;
+    time?: null | string;
     note?: null | string;
 };
 
@@ -68,6 +93,8 @@ export type TransactionResponse = {
     amount: number | string;
     date: string;
     note: null | string;
+    categoryIcon: string;
+    time: null | string;
 };
 
 export type TransactionType = 'Income' | 'Expense';
@@ -159,6 +186,39 @@ export type AuthLoginResponses = {
 };
 
 export type AuthLoginResponse = AuthLoginResponses[keyof AuthLoginResponses];
+
+export type AuthChangePasswordData = {
+    body: ChangePasswordRequest;
+    headers: {
+        /**
+         * Required value: 1
+         */
+        'X-MoneyTrack-CSRF': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/auth/change-password';
+};
+
+export type AuthChangePasswordErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+};
+
+export type AuthChangePasswordResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type AuthChangePasswordResponse = AuthChangePasswordResponses[keyof AuthChangePasswordResponses];
 
 export type AuthRefreshData = {
     body?: never;
@@ -397,6 +457,60 @@ export type CategoriesUpdateResponses = {
 
 export type CategoriesUpdateResponse = CategoriesUpdateResponses[keyof CategoriesUpdateResponses];
 
+export type LedgerDataExportData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/ledger-data/export';
+};
+
+export type LedgerDataExportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+};
+
+export type LedgerDataExportResponses = {
+    /**
+     * OK
+     */
+    200: LedgerCsvResponse;
+};
+
+export type LedgerDataExportResponse = LedgerDataExportResponses[keyof LedgerDataExportResponses];
+
+export type LedgerDataImportData = {
+    body: LedgerImportRequest;
+    path?: never;
+    query?: never;
+    url: '/api/ledger-data/import';
+};
+
+export type LedgerDataImportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+};
+
+export type LedgerDataImportResponses = {
+    /**
+     * OK
+     */
+    200: LedgerImportResponse;
+};
+
+export type LedgerDataImportResponse = LedgerDataImportResponses[keyof LedgerDataImportResponses];
+
 export type LocalizationGetData = {
     body?: never;
     path?: never;
@@ -498,6 +612,40 @@ export type TransactionsCreateResponses = {
 };
 
 export type TransactionsCreateResponse = TransactionsCreateResponses[keyof TransactionsCreateResponses];
+
+export type TransactionsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        From?: string;
+        To?: string;
+        CategoryId?: number | string;
+        Type?: TransactionType;
+        size?: number | string;
+        offset?: number | string;
+    };
+    url: '/api/transactions/page';
+};
+
+export type TransactionsPageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+};
+
+export type TransactionsPageResponses = {
+    /**
+     * OK
+     */
+    200: TransactionPage;
+};
+
+export type TransactionsPageResponse = TransactionsPageResponses[keyof TransactionsPageResponses];
 
 export type TransactionsDeleteData = {
     body?: never;

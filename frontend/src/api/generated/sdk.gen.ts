@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthAdminData, AuthAdminErrors, AuthAdminResponses, AuthGuestData, AuthGuestResponses, AuthLoginData, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthMeData, AuthMeErrors, AuthMeResponses, AuthRefreshData, AuthRefreshResponses, AuthRegisterData, AuthRegisterResponses, CategoriesCreateData, CategoriesCreateErrors, CategoriesCreateResponses, CategoriesDeleteData, CategoriesDeleteErrors, CategoriesDeleteResponses, CategoriesGetAllData, CategoriesGetAllErrors, CategoriesGetAllResponses, CategoriesGetData, CategoriesGetErrors, CategoriesGetResponses, CategoriesUpdateData, CategoriesUpdateErrors, CategoriesUpdateResponses, GetApiStatusData, GetApiStatusResponses, LocalizationGetData, LocalizationGetResponses, LocalizationPreferenceData, LocalizationPreferenceErrors, LocalizationPreferenceResponses, TransactionsCreateData, TransactionsCreateErrors, TransactionsCreateResponses, TransactionsDeleteData, TransactionsDeleteErrors, TransactionsDeleteResponses, TransactionsGetAllData, TransactionsGetAllErrors, TransactionsGetAllResponses, TransactionsGetData, TransactionsGetErrors, TransactionsGetResponses, TransactionsSummaryData, TransactionsSummaryErrors, TransactionsSummaryResponses, TransactionsUpdateData, TransactionsUpdateErrors, TransactionsUpdateResponses } from './types.gen';
+import type { AuthAdminData, AuthAdminErrors, AuthAdminResponses, AuthChangePasswordData, AuthChangePasswordErrors, AuthChangePasswordResponses, AuthGuestData, AuthGuestResponses, AuthLoginData, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthMeData, AuthMeErrors, AuthMeResponses, AuthRefreshData, AuthRefreshResponses, AuthRegisterData, AuthRegisterResponses, CategoriesCreateData, CategoriesCreateErrors, CategoriesCreateResponses, CategoriesDeleteData, CategoriesDeleteErrors, CategoriesDeleteResponses, CategoriesGetAllData, CategoriesGetAllErrors, CategoriesGetAllResponses, CategoriesGetData, CategoriesGetErrors, CategoriesGetResponses, CategoriesUpdateData, CategoriesUpdateErrors, CategoriesUpdateResponses, GetApiStatusData, GetApiStatusResponses, LedgerDataExportData, LedgerDataExportErrors, LedgerDataExportResponses, LedgerDataImportData, LedgerDataImportErrors, LedgerDataImportResponses, LocalizationGetData, LocalizationGetResponses, LocalizationPreferenceData, LocalizationPreferenceErrors, LocalizationPreferenceResponses, TransactionsCreateData, TransactionsCreateErrors, TransactionsCreateResponses, TransactionsDeleteData, TransactionsDeleteErrors, TransactionsDeleteResponses, TransactionsGetAllData, TransactionsGetAllErrors, TransactionsGetAllResponses, TransactionsGetData, TransactionsGetErrors, TransactionsGetResponses, TransactionsPageData, TransactionsPageErrors, TransactionsPageResponses, TransactionsSummaryData, TransactionsSummaryErrors, TransactionsSummaryResponses, TransactionsUpdateData, TransactionsUpdateErrors, TransactionsUpdateResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -39,6 +39,16 @@ export const authRegister = <ThrowOnError extends boolean = false>(options: Opti
 export const authLogin = <ThrowOnError extends boolean = false>(options: Options<AuthLoginData, ThrowOnError>): RequestResult<AuthLoginResponses, unknown, ThrowOnError> => (options.client ?? client).post<AuthLoginResponses, unknown, ThrowOnError>({
     responseType: 'json',
     url: '/api/auth/login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const authChangePassword = <ThrowOnError extends boolean = false>(options: Options<AuthChangePasswordData, ThrowOnError>): RequestResult<AuthChangePasswordResponses, AuthChangePasswordErrors, ThrowOnError> => (options.client ?? client).post<AuthChangePasswordResponses, AuthChangePasswordErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/auth/change-password',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -109,6 +119,24 @@ export const categoriesUpdate = <ThrowOnError extends boolean = false>(options: 
     }
 });
 
+export const ledgerDataExport = <ThrowOnError extends boolean = false>(options?: Options<LedgerDataExportData, ThrowOnError>): RequestResult<LedgerDataExportResponses, LedgerDataExportErrors, ThrowOnError> => (options?.client ?? client).get<LedgerDataExportResponses, LedgerDataExportErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/ledger-data/export',
+    ...options
+});
+
+export const ledgerDataImport = <ThrowOnError extends boolean = false>(options: Options<LedgerDataImportData, ThrowOnError>): RequestResult<LedgerDataImportResponses, LedgerDataImportErrors, ThrowOnError> => (options.client ?? client).post<LedgerDataImportResponses, LedgerDataImportErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/ledger-data/import',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
 export const localizationGet = <ThrowOnError extends boolean = false>(options?: Options<LocalizationGetData, ThrowOnError>): RequestResult<LocalizationGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<LocalizationGetResponses, unknown, ThrowOnError>({
     responseType: 'json',
     url: '/api/localization',
@@ -141,6 +169,13 @@ export const transactionsCreate = <ThrowOnError extends boolean = false>(options
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+export const transactionsPage = <ThrowOnError extends boolean = false>(options?: Options<TransactionsPageData, ThrowOnError>): RequestResult<TransactionsPageResponses, TransactionsPageErrors, ThrowOnError> => (options?.client ?? client).get<TransactionsPageResponses, TransactionsPageErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/transactions/page',
+    ...options
 });
 
 export const transactionsDelete = <ThrowOnError extends boolean = false>(options: Options<TransactionsDeleteData, ThrowOnError>): RequestResult<TransactionsDeleteResponses, TransactionsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<TransactionsDeleteResponses, TransactionsDeleteErrors, ThrowOnError>({
