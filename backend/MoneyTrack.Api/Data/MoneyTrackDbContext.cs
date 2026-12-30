@@ -32,6 +32,7 @@ public sealed class MoneyTrackDbContext(DbContextOptions<MoneyTrackDbContext> op
         categories.HasOne<ApplicationUser>().WithMany().HasForeignKey(category => category.UserId).OnDelete(DeleteBehavior.Restrict);
         categories.ToTable("Categories", table => table.HasCheckConstraint("CK_Categories_Type", "Type IN (1, 2)"));
         categories.Property(category => category.Name).HasMaxLength(80).IsRequired();
+        categories.Property(category => category.Icon).HasMaxLength(40).HasDefaultValue("category");
         categories.HasIndex(category => new { category.UserId, category.Type, category.Name }).IsUnique();
 
         var transactions = modelBuilder.Entity<Transaction>();
@@ -41,6 +42,9 @@ public sealed class MoneyTrackDbContext(DbContextOptions<MoneyTrackDbContext> op
             .HasConversion(date => date.ToDateTime(TimeOnly.MinValue), value => DateOnly.FromDateTime(value))
             .HasColumnType("date");
         transactions.Property(transaction => transaction.Note).HasMaxLength(500);
+        transactions.Property(transaction => transaction.Time)
+            .HasConversion(value => value!.Value.ToTimeSpan(), value => TimeOnly.FromTimeSpan(value))
+            .HasColumnType("time");
         transactions.HasIndex(transaction => transaction.Date);
         transactions.HasOne(transaction => transaction.Category)
             .WithMany(category => category.Transactions)
@@ -48,5 +52,3 @@ public sealed class MoneyTrackDbContext(DbContextOptions<MoneyTrackDbContext> op
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
-
-

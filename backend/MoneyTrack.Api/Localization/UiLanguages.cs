@@ -109,7 +109,22 @@ public static class UiLanguages
         ("error.conflict", "資料重複或仍被使用，無法完成操作。", "The record already exists or is in use."),
         ("error.invalid", "請確認輸入資料是否正確。", "Check the entered information."),
         ("error.network", "暫時無法連線，請稍後再試。", "Cannot connect. Please try again."),
+        ("ledger.range", "日期區間", "Date range"),
+        ("ledger.today", "今日", "Today"),
+        ("ledger.days7", "7 天", "7 days"),
+        ("ledger.days30", "30 天", "30 days"),
+        ("ledger.days180", "180 天", "180 days"),
+        ("ledger.time", "時間", "Time"),
+        ("ledger.top", "回到頂部", "Back to top"),
+        ("category.icon", "分類圖示", "Category icon"),
+        ("account.changePassword", "修改密碼", "Change password"),
+        ("account.currentPassword", "目前密碼", "Current password"),
+        ("account.newPassword", "新密碼", "New password"),
+        ("account.passwordChanged", "密碼已更新", "Password updated"),
+        ("account.export", "匯出 CSV", "Export CSV"),
+        ("account.import", "匯入 CSV", "Import CSV"),
+        ("account.importHint", "匯入會新增紀錄，請確認欄位與資料，避免重複匯入。", "Import appends records. Check columns and avoid importing duplicates."),
+        ("account.imported", "匯入完成", "Import complete"),
         ("error.generic", "操作失敗，請稍後再試。", "Something went wrong. Please try again.")
     ];
 }
-

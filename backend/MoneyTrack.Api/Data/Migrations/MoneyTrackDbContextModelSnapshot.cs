@@ -224,6 +224,13 @@ namespace MoneyTrack.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasDefaultValue("category");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -296,6 +303,9 @@ namespace MoneyTrack.Api.Data.Migrations
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
+
+                    b.Property<TimeOnly?>("Time")
+                        .HasColumnType("time");
 
                     b.HasKey("Id");
 
@@ -1240,6 +1250,198 @@ namespace MoneyTrack.Api.Data.Migrations
                             Locale = "en-US",
                             Key = "error.network",
                             Value = "Cannot connect. Please try again."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "ledger.range",
+                            Value = "日期區間"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "ledger.range",
+                            Value = "Date range"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "ledger.today",
+                            Value = "今日"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "ledger.today",
+                            Value = "Today"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "ledger.days7",
+                            Value = "7 天"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "ledger.days7",
+                            Value = "7 days"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "ledger.days30",
+                            Value = "30 天"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "ledger.days30",
+                            Value = "30 days"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "ledger.days180",
+                            Value = "180 天"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "ledger.days180",
+                            Value = "180 days"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "ledger.time",
+                            Value = "時間"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "ledger.time",
+                            Value = "Time"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "ledger.top",
+                            Value = "回到頂部"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "ledger.top",
+                            Value = "Back to top"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "category.icon",
+                            Value = "分類圖示"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "category.icon",
+                            Value = "Category icon"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "account.changePassword",
+                            Value = "修改密碼"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "account.changePassword",
+                            Value = "Change password"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "account.currentPassword",
+                            Value = "目前密碼"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "account.currentPassword",
+                            Value = "Current password"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "account.newPassword",
+                            Value = "新密碼"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "account.newPassword",
+                            Value = "New password"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "account.passwordChanged",
+                            Value = "密碼已更新"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "account.passwordChanged",
+                            Value = "Password updated"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "account.export",
+                            Value = "匯出 CSV"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "account.export",
+                            Value = "Export CSV"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "account.import",
+                            Value = "匯入 CSV"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "account.import",
+                            Value = "Import CSV"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "account.importHint",
+                            Value = "匯入會新增紀錄，請確認欄位與資料，避免重複匯入。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "account.importHint",
+                            Value = "Import appends records. Check columns and avoid importing duplicates."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "account.imported",
+                            Value = "匯入完成"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "account.imported",
+                            Value = "Import complete"
                         },
                         new
                         {

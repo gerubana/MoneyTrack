@@ -12,6 +12,7 @@ public sealed class Category
     public string? UserId { get; set; }
     public required string Name { get; set; }
     public TransactionType Type { get; set; }
+    public string Icon { get; set; } = "category";
     public ICollection<Transaction> Transactions { get; set; } = new List<Transaction>();
 }
 

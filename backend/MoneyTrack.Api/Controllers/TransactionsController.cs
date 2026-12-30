@@ -22,6 +22,17 @@ public sealed class TransactionsController(MoneyTrackDbContext db) : ControllerB
             .ThenByDescending(transaction => transaction.Id)).ToListAsync(cancellationToken);
     }
 
+    [HttpGet("page")]
+    public async Task<ActionResult<TransactionPage>> Page([FromQuery] TransactionQuery query,
+        [FromQuery, System.ComponentModel.DataAnnotations.Range(1, 100)] int size = 20,
+        [FromQuery, System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)] int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await Project(Filter(query).OrderByDescending(row => row.Date)
+            .ThenByDescending(row => row.Id).Skip(offset).Take(size + 1)).ToListAsync(cancellationToken);
+        return new TransactionPage(rows.Take(size).ToList(), rows.Count > size);
+    }
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<TransactionResponse>> Get(int id, CancellationToken cancellationToken)
     {
@@ -133,7 +144,7 @@ public sealed class TransactionsController(MoneyTrackDbContext db) : ControllerB
     private static IQueryable<TransactionResponse> Project(IQueryable<Transaction> transactions) =>
         transactions.Select(transaction => new TransactionResponse(
             transaction.Id, transaction.CategoryId, transaction.Category.Name, transaction.Category.Type,
-            transaction.Amount, transaction.Date, transaction.Note));
+            transaction.Amount, transaction.Date, transaction.Note, transaction.Category.Icon, transaction.Time));
 
     private static void Apply(Transaction transaction, TransactionRequest request, Category category)
     {
@@ -141,12 +152,13 @@ public sealed class TransactionsController(MoneyTrackDbContext db) : ControllerB
         transaction.CategoryId = category.Id;
         transaction.Amount = request.Amount;
         transaction.Date = request.Date!.Value;
+        transaction.Time = request.Time;
         transaction.Note = request.Note?.Trim();
     }
 
     private static TransactionResponse ToResponse(Transaction transaction) =>
         new(transaction.Id, transaction.CategoryId, transaction.Category.Name, transaction.Category.Type,
-            transaction.Amount, transaction.Date, transaction.Note);
+            transaction.Amount, transaction.Date, transaction.Note, transaction.Category.Icon, transaction.Time);
 }
 
 

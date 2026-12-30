@@ -10,6 +10,9 @@ public sealed class CategoryRequest
 
     [Required, EnumDataType(typeof(TransactionType))]
     public TransactionType? Type { get; init; }
+
+    [StringLength(40)]
+    public string? Icon { get; init; }
 }
 
-public sealed record CategoryResponse(int Id, string Name, TransactionType Type);
+public sealed record CategoryResponse(int Id, string Name, TransactionType Type, string Icon);

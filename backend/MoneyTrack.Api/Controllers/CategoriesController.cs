@@ -20,7 +20,7 @@ public sealed class CategoriesController(MoneyTrackDbContext db) : ControllerBas
     {
         return await OwnedCategories.AsNoTracking().OrderBy(category => category.Type)
             .ThenBy(category => category.Name)
-            .Select(category => new CategoryResponse(category.Id, category.Name, category.Type))
+            .Select(category => new CategoryResponse(category.Id, category.Name, category.Type, category.Icon))
             .ToListAsync(cancellationToken);
     }
 
@@ -39,7 +39,7 @@ public sealed class CategoriesController(MoneyTrackDbContext db) : ControllerBas
         if (name.Length == 0)
             return BadRequest("Category name must not be blank.");
 
-        var category = new Category { Name = name, Type = request.Type!.Value, UserId = OwnerId };
+        var category = new Category { Name = name, Type = request.Type!.Value, UserId = OwnerId, Icon = request.Icon ?? "category" };
         db.Categories.Add(category);
         try
         {
@@ -68,6 +68,7 @@ public sealed class CategoriesController(MoneyTrackDbContext db) : ControllerBas
             return Conflict("Category type is immutable. Create a category of the other type.");
 
         category.Name = name;
+        if (request.Icon is not null) category.Icon = request.Icon;
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -105,7 +106,7 @@ public sealed class CategoriesController(MoneyTrackDbContext db) : ControllerBas
     private IQueryable<Category> OwnedCategories => db.Categories.Where(category => category.UserId == OwnerId);
 
     private static CategoryResponse ToResponse(Category category) =>
-        new(category.Id, category.Name, category.Type);
+        new(category.Id, category.Name, category.Type, category.Icon);
 }
 
 

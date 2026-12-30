@@ -14,6 +14,8 @@ public sealed class TransactionRequest : IValidatableObject
     [Required]
     public DateOnly? Date { get; init; }
 
+    public TimeOnly? Time { get; init; }
+
     [StringLength(500)]
     public string? Note { get; init; }
 
@@ -50,6 +52,8 @@ public sealed class TransactionQuery : IValidatableObject
 
 public sealed record TransactionResponse(
     int Id, int CategoryId, string CategoryName, TransactionType Type,
-    decimal Amount, DateOnly Date, string? Note);
+    decimal Amount, DateOnly Date, string? Note, string CategoryIcon, TimeOnly? Time);
 
 public sealed record SummaryResponse(decimal Income, decimal Expense, decimal Balance);
+
+public sealed record TransactionPage(List<TransactionResponse> Items, bool HasMore);
