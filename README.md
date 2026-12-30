@@ -172,4 +172,6 @@ GitHub Actions 於 main push 與 pull request 自動建置、啟動測試容器�
 
 ## 開發狀態
 
-目前提供本機 Docker Compose 開發環境，公開 Demo 尚未部署。
+目前提供本機 Docker Compose 開發環境，以及正式環境 Compose、訪客範例帳本與重置、限流測試、CI 後的容器發布工作流程。公開 Demo 等待主機及網域設定。
+
+正式環境使用 `compose.production.yaml`，API 與 MySQL 保留於 Docker 內部網路，Pages Functions 同源代理 API；Production 關閉 Swagger UI。`scripts/test-production.ps1` 可使用 PowerShell 7 在獨立測試專案驗證正式環境，`node --test frontend/test-proxy.mjs` 驗證代理邏輯。
