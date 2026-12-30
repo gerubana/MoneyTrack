@@ -1,0 +1,104 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend/MoneyTrack.Api
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha }}
+          labels: org.opencontainers.image.source=https://github.com/gerubana/MoneyTrack
+      - name: Verify published platforms
+        run: docker buildx imagetools inspect ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha }}
+
+  deploy:
+    needs: publish
+    if: vars.MONEYTRACK_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Check current main revision
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: npm ci && npm run build
+      - name: Deploy backend over SSH
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          SSH_HOST: ${{ secrets.OCI_SSH_HOST }}
+          SSH_USER: ${{ secrets.OCI_SSH_USER }}
+          SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/moneytrack
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          target="$SSH_USER@$SSH_HOST"
+          ssh -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" 'mkdir -p ~/moneytrack/deploy && test -f ~/moneytrack/.env.production'
+          scp -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes compose.production.yaml "$target:moneytrack/"
+          scp -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes deploy/apply.sh deploy/Caddyfile "$target:moneytrack/deploy/"
+          printf '%s' "$REGISTRY_TOKEN" | ssh -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" 'docker login ghcr.io --username gerubana --password-stdin'
+          ssh -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" "cd ~/moneytrack && bash deploy/apply.sh ghcr.io/gerubana/moneytrack-api:$RELEASE_SHA"
+      - name: Upload frontend to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: frontend
+          command: pages deploy dist --project-name=moneytrack --branch=main
+      - name: Verify public demo
+        shell: bash
+        env:
+          DEMO_URL: ${{ vars.MONEYTRACK_DEMO_URL }}
+        run: |
+          curl --fail --silent --show-error --retry 5 "$DEMO_URL/" | grep -q MoneyTrack
+          curl --fail --silent --show-error --retry 5 "$DEMO_URL/api/status" | grep -q ready
