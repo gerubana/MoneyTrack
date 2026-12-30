@@ -304,7 +304,7 @@ namespace MoneyTrack.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
-                    b.Property<TimeOnly?>("Time")
+                    b.Property<TimeSpan?>("Time")
                         .HasColumnType("time");
 
                     b.HasKey("Id");
@@ -1442,6 +1442,42 @@ namespace MoneyTrack.Api.Data.Migrations
                             Locale = "en-US",
                             Key = "account.imported",
                             Value = "Import complete"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "demo.reset",
+                            Value = "重置訪客範例帳本"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "demo.reset",
+                            Value = "Reset sample guest ledger"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "demo.confirm",
+                            Value = "將清除目前訪客帳本並載入虛構範例資料。確定重置？"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "demo.confirm",
+                            Value = "Replace this guest ledger with fictional sample data?"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "demo.resetDone",
+                            Value = "已重置訪客帳本"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "demo.resetDone",
+                            Value = "Guest ledger reset"
                         },
                         new
                         {

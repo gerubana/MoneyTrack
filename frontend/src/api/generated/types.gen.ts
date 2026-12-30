@@ -457,6 +457,33 @@ export type CategoriesUpdateResponses = {
 
 export type CategoriesUpdateResponse = CategoriesUpdateResponses[keyof CategoriesUpdateResponses];
 
+export type DemoResetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/demo/reset';
+};
+
+export type DemoResetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+};
+
+export type DemoResetResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DemoResetResponse = DemoResetResponses[keyof DemoResetResponses];
+
 export type LedgerDataExportData = {
     body?: never;
     path?: never;

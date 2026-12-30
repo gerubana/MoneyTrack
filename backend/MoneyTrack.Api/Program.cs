@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MoneyTrack.Api.Auth;
 using MoneyTrack.Api.Data;
+using MoneyTrack.Api.Demo;
 using MoneyTrack.Api.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -89,6 +90,11 @@ if (tokenOptions.AccessMinutes <= 0 || tokenOptions.RefreshDays <= 0)
 var key = tokenOptions.GetSigningKey();
 builder.Services.AddSingleton(tokenOptions);
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<DemoLedger>();
+var publicOrigin = builder.Configuration["PublicApi:OriginKey"];
+if (!builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(publicOrigin))
+    throw new InvalidOperationException("PublicApi:OriginKey is required outside Development.");
+if (!builder.Environment.IsDevelopment()) builder.Services.AddPublicRateLimits();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
     options.MapInboundClaims = false;
@@ -128,7 +134,7 @@ var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    if (app.Environment.IsDevelopment())
+    if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:ApplyMigrations"))
     {
         var db = scope.ServiceProvider.GetRequiredService<MoneyTrackDbContext>();
         await db.Database.MigrateAsync();
@@ -147,6 +153,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.UseExceptionHandler();
+if (!app.Environment.IsDevelopment()) app.UsePublicOrigin(publicOrigin!);
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
@@ -158,7 +165,3 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "MoneyTrack API v1"));
 }
 app.Run();
-
-
-
-
