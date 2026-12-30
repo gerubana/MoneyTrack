@@ -12,6 +12,8 @@ MoneyTrack 是一套個人記帳管理系統，也是以 ASP.NET Core、Vue 3 �
 - 訪客註冊新會員時移轉記帳資料，登入既有會員時維持兩個帳本獨立。
 - 系統語言偵測、資料庫語系設定與字典，預設繁體中文。
 - OpenAPI、Swagger UI、TypeScript DTO 與 Axios API Client 自動生成。
+- 修改會員密碼、CSV 記帳資料匯入與匯出、50 個分類圖示。
+- 日期區間與快速查詢、收支比例圖、日期分組及無限滾動。
 
 ## 技術堆疊
 
@@ -139,6 +141,10 @@ MoneyTrack/
 `-- .env.example            環境變數範本
 ```
 
+## CSV 資料交換
+
+匯出使用 UTF-8 CSV，可用一般試算表開啟。匯入接受 `Date,Type,Category,Amount,Note` 欄位，或附上 `Time,Icon`。日期使用 `yyyy-MM-dd`，金額使用正數，Type 使用 `Income` 或 `Expense`。匯入會新增紀錄及必要的分類，每批最多 5,000 筆，請避免重複匯入。匯出包含目前帳本的交易及其分類資訊。
+
 ## 測試
 
 單元測試可直接執行 `dotnet test MoneyTrack.slnx --configuration Release`。整合與瀏覽器測試需要啟動 Docker Compose。
@@ -167,4 +173,3 @@ GitHub Actions 於 main push 與 pull request 自動建置、啟動測試容器�
 ## 開發狀態
 
 目前提供本機 Docker Compose 開發環境，公開 Demo 尚未部署。
-
