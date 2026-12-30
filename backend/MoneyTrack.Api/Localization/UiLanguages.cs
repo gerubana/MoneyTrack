@@ -1,0 +1,115 @@
+using MoneyTrack.Api.Contracts;
+using MoneyTrack.Api.Models;
+
+namespace MoneyTrack.Api.Localization;
+
+public static class UiLanguages
+{
+    public const string DefaultLocale = "zh-TW";
+    public static readonly LanguageOption[] Supported =
+    [
+        new("zh-TW", "繁體中文"),
+        new("en-US", "English")
+    ];
+
+    public static string Resolve(string? explicitLocale, string? acceptLanguage = null)
+    {
+        var candidate = string.IsNullOrWhiteSpace(explicitLocale)
+            ? acceptLanguage?.Split(',')[0].Split(';')[0].Trim()
+            : explicitLocale;
+        if (candidate?.StartsWith("zh", StringComparison.OrdinalIgnoreCase) == true) return "zh-TW";
+        if (candidate?.StartsWith("en", StringComparison.OrdinalIgnoreCase) == true) return "en-US";
+        return DefaultLocale;
+    }
+
+    public static IEnumerable<UiTranslation> Seed()
+    {
+        foreach (var (key, zh, en) in Entries)
+        {
+            yield return new UiTranslation { Locale = "zh-TW", Key = key, Value = zh };
+            yield return new UiTranslation { Locale = "en-US", Key = key, Value = en };
+        }
+    }
+
+    private static readonly (string Key, string Zh, string En)[] Entries =
+    [
+        ("nav.ledger", "收支記帳", "Transactions"),
+        ("nav.categories", "分類管理", "Categories"),
+        ("nav.profile", "帳戶", "Account"),
+        ("nav.language", "語言", "Language"),
+        ("auth.login", "登入", "Sign in"),
+        ("auth.register", "註冊", "Sign up"),
+        ("auth.registerLogin", "註冊並登入", "Sign up and sign in"),
+        ("auth.email", "電子郵件", "Email"),
+        ("auth.password", "密碼", "Password"),
+        ("auth.passwordHint", "至少 8 字元，包含大小寫英文、數字及特殊符號。", "At least 8 characters, including uppercase and lowercase letters, a number and a symbol."),
+        ("auth.passwordRequired", "請輸入密碼", "Enter your password"),
+        ("auth.emailRequired", "請輸入電子郵件", "Enter your email"),
+        ("auth.welcome", "歡迎回來", "Welcome back"),
+        ("auth.create", "建立帳號", "Create an account"),
+        ("auth.hint", "登入以同步你的個人帳務。", "Sign in to sync your personal records."),
+        ("auth.registerHint", "註冊後即可跨裝置同步個人帳務。", "Create an account to sync your records across devices."),
+        ("auth.haveAccount", "已有帳號？", "Already have an account?"),
+        ("auth.noAccount", "還沒有帳號？", "New here?"),
+        ("auth.guest", "訪客", "Guest"),
+        ("auth.continueGuest", "以訪客身分繼續", "Continue as guest"),
+        ("auth.sync", "登入 / 註冊", "Sign in / Sign up"),
+        ("auth.signout", "登出", "Sign out"),
+        ("app.tagline", "掌握每一筆收支。", "Keep track of every transaction."),
+        ("app.description", "記錄收入與支出，隨時掌握個人帳務。", "Record income and expenses and keep your finances organized."),
+        ("app.name", "個人記帳管理系統", "Personal finance tracker"),
+        ("ledger.subtitle", "查看收入、支出與結餘。", "View income, expenses and balance."),
+        ("ledger.add", "新增記帳", "Add transaction"),
+        ("ledger.edit", "編輯記帳", "Edit transaction"),
+        ("ledger.records", "記帳紀錄", "Transactions"),
+        ("ledger.empty", "目前沒有符合條件的記帳紀錄。", "No matching transactions."),
+        ("ledger.delete", "刪除記帳紀錄", "Delete transaction"),
+        ("ledger.amount", "金額", "Amount"),
+        ("ledger.date", "日期", "Date"),
+        ("ledger.note", "備註", "Note"),
+        ("ledger.balance", "結餘", "Balance"),
+        ("ledger.income", "收入", "Income"),
+        ("ledger.expense", "支出", "Expense"),
+        ("ledger.filter", "查詢條件", "Filters"),
+        ("ledger.from", "開始日期", "Start date"),
+        ("ledger.to", "結束日期", "End date"),
+        ("ledger.type", "收支類型", "Type"),
+        ("ledger.all", "全部", "All"),
+        ("ledger.allCategories", "所有分類", "All categories"),
+        ("ledger.query", "查詢", "Search"),
+        ("ledger.clear", "清除條件", "Clear filters"),
+        ("ledger.count", "筆", "records"),
+        ("category.subtitle", "建立適合自己的收入與支出分類。", "Organize income and expenses with your own categories."),
+        ("category.add", "新增分類", "Add category"),
+        ("category.edit", "編輯分類", "Edit category"),
+        ("category.name", "分類名稱", "Category name"),
+        ("category.label", "分類", "Category"),
+        ("category.type", "類型", "Type"),
+        ("category.income", "收入分類", "Income categories"),
+        ("category.expense", "支出分類", "Expense categories"),
+        ("category.empty", "尚未建立分類。", "No categories yet."),
+        ("category.create", "建立分類", "Create category"),
+        ("category.delete", "刪除分類", "Delete category"),
+        ("category.required", "請選擇分類", "Select a category"),
+        ("category.nameRequired", "請輸入分類名稱", "Enter a category name"),
+        ("category.count", "個", "categories"),
+        ("common.save", "儲存", "Save"),
+        ("common.cancel", "取消", "Cancel"),
+        ("common.edit", "編輯", "Edit"),
+        ("common.delete", "刪除", "Delete"),
+        ("common.confirmDelete", "確認刪除", "Confirm deletion"),
+        ("common.confirm", "確定刪除以下資料？", "Delete this record?"),
+        ("common.loading", "載入中", "Loading"),
+        ("common.actions", "操作", "Actions"),
+        ("common.dateRequired", "請輸入日期", "Enter a date"),
+        ("common.amountRequired", "請輸入有效金額", "Enter a valid amount"),
+        ("error.unauthorized", "帳號、密碼或登入狀態無效，請重新登入。", "Invalid credentials or session. Please sign in again."),
+        ("error.forbidden", "你沒有操作權限。", "You do not have permission."),
+        ("error.notFound", "查無資料，請重新整理。", "Record not found. Refresh the page."),
+        ("error.conflict", "資料重複或仍被使用，無法完成操作。", "The record already exists or is in use."),
+        ("error.invalid", "請確認輸入資料是否正確。", "Check the entered information."),
+        ("error.network", "暫時無法連線，請稍後再試。", "Cannot connect. Please try again."),
+        ("error.generic", "操作失敗，請稍後再試。", "Something went wrong. Please try again.")
+    ];
+}
+
