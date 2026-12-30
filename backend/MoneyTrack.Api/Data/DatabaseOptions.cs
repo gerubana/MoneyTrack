@@ -15,8 +15,8 @@ internal static class DatabaseOptions
             Password = configuration["Database:Password"] ?? string.Empty,
             SslMode = configuration.GetValue("Database:SslMode", MySqlSslMode.Preferred),
             ConnectionTimeout = 15,
+            Pooling = configuration.GetValue("Database:Pooling", true),
             MaximumPoolSize = configuration.GetValue<uint>("Database:MaximumPoolSize", 20)
         }.ConnectionString;
     }
 }
-

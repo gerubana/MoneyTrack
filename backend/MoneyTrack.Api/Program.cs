@@ -157,6 +157,7 @@ if (!app.Environment.IsDevelopment()) app.UsePublicOrigin(publicOrigin!);
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
+app.MapGet("/version", () => Results.Text(app.Configuration["RAILWAY_GIT_COMMIT_SHA"] ?? "local")).ExcludeFromDescription();
 app.MapGet("/api/status", () => Results.Ok(new { service = "MoneyTrack", status = "ready" }));
 app.MapControllers();
 if (app.Environment.IsDevelopment())
