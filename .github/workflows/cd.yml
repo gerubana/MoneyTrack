@@ -15,9 +15,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  request-railway-redeploy:
+    if: >-
+      vars.MONEYTRACK_DEPLOY_ENABLED == 'true' && vars.MONEYTRACK_DEPLOY_TARGET == 'railway' &&
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Redeploy verified commit on Railway
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          RAILWAY_PROJECT_TOKEN: ${{ secrets.RAILWAY_PROJECT_TOKEN }}
+          RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
+          test -n "$RAILWAY_PROJECT_TOKEN"
+          test -n "$RAILWAY_SERVICE_ID"
+          test -n "$RAILWAY_ENVIRONMENT_ID"
+          jq -n --arg serviceId "$RAILWAY_SERVICE_ID" --arg environmentId "$RAILWAY_ENVIRONMENT_ID" \
+            --arg commitSha "$RELEASE_SHA" \
+            '{query:"mutation Deploy($serviceId: String!, $environmentId: String!, $commitSha: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId, commitSha: $commitSha) }",variables:{$serviceId,$environmentId,$commitSha}}' \
+            | curl --fail --silent --show-error --max-time 30 https://backboard.railway.com/graphql/v2 \
+                --header "Project-Access-Token: $RAILWAY_PROJECT_TOKEN" --header 'Content-Type: application/json' --data-binary @- \
+            | jq -e 'if (.errors // [] | length) > 0 then error("Railway rejected the deployment request") else .data.serviceInstanceDeployV2 | select(type == "string" and length > 0) end'
+
   publish:
     if: >-
-      (vars.MONEYTRACK_DEPLOY_TARGET != 'railway' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (vars.MONEYTRACK_DEPLOY_TARGET != 'railway' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) ||
       (vars.MONEYTRACK_DEPLOY_TARGET == 'railway' && github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment_status.creator.login == 'railway-app[bot]' && github.event.deployment.environment == 'ingenious-achievement / production')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -37,8 +69,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RELEASE_SHA&event=push&status=success" \
-            --jq '.total_count' | grep -Eq '^[1-9][0-9]*$'
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RELEASE_SHA&branch=main&status=success&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length' | grep -Eq '^[1-9][0-9]*$'
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
