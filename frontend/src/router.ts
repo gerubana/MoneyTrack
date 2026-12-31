@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { watch } from 'vue'
 import { useAuthStore } from './stores/auth'
+import { useConnectionStore } from './stores/connection'
 import AuthView from './views/AuthView.vue'
 import MainLayout from './layouts/MainLayout.vue'
 import LedgerView from './views/LedgerView.vue'
@@ -28,15 +29,19 @@ export const router = createRouter({
 let watching = false
 router.beforeEach(async to => {
   const auth = useAuthStore()
+  const connection = useConnectionStore()
   if (!watching) {
     watching = true
     watch(() => auth.authenticated, loggedIn => {
       if (!loggedIn && router.currentRoute.value.meta.requiresAuth) void router.replace({ name: 'login' })
     })
   }
-  await auth.initialize()
+  if (!await connection.initialize(() => auth.initialize())) return false
   if (to.meta.requiresAuth && !auth.authenticated) {
-    try { await auth.ensureGuest() } catch { return { name: 'login' } }
+    try { await auth.ensureGuest() } catch {
+      if (connection.state === 'error') return false
+      return { name: 'login' }
+    }
   }
   if (to.meta.guest && auth.authenticated && !auth.isGuest) return { name: 'ledger' }
 })

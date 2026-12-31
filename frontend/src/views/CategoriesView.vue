@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { matAdd, matEdit, matDelete, matClose, matSave } from '@quasar/extras/material-icons'
+import { matAdd, matEdit, matDelete, matClose, matSave, matRefresh } from '@quasar/extras/material-icons'
 import { categoryIcons, categoryIcon } from '../categoryIcons'
 import { categoriesCreate, categoriesDelete, categoriesGetAll, categoriesUpdate } from '../api/generated/sdk.gen'
 import type { CategoryResponse, TransactionType } from '../api/generated/types.gen'
@@ -11,7 +11,7 @@ const { t } = useLocaleStore()
 const categories = ref<CategoryResponse[]>([])
 const error = ref('')
 const formError = ref('')
-const loading = ref(false)
+const loading = ref(true)
 const busy = ref(false)
 const dialog = ref(false)
 const editId = ref<number | string | null>(null)
@@ -30,6 +30,7 @@ const groups = computed(() => typeOptions.value.map(option => ({
 async function load() {
   loading.value = true
   error.value = ''
+  categories.value = []
   try {
     categories.value = (await categoriesGetAll({ throwOnError: true })).data
   } catch (e) {
@@ -86,12 +87,12 @@ onMounted(load)
       <h1>{{t('nav.categories')}}</h1>
       <p>{{t('category.subtitle')}}</p>
     </div>
-    <div><q-btn unelevated color="primary" :icon="matAdd" round :aria-label="t('category.add')" @click="open()" /></div>
+    <div><q-btn unelevated color="primary" :icon="matAdd" round :aria-label="t('category.add')" :disable="loading || !!error" @click="open()" /></div>
   </header>
 
-  <q-banner v-if="error" rounded class="bg-red-1 text-negative q-mb-md" role="alert">{{ error }}</q-banner>
+  <q-banner v-if="error" rounded class="bg-red-1 text-negative q-mb-md" role="alert">{{ error }}<template #action><q-btn flat round :icon="matRefresh" :aria-label="t('connection.retry')" @click="load"/></template></q-banner>
   <div v-if="loading" class="text-center q-pa-xl"><q-spinner size="24px" /> {{t('common.loading')}}</div>
-  <div v-else class="row q-col-gutter-md">
+  <div v-else-if="!error" class="row q-col-gutter-md">
     <div v-for="group in groups" :key="group.value" class="col-12 col-md-6">
       <q-card flat bordered class="panel">
         <q-card-section class="row items-center justify-between">

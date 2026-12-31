@@ -1,10 +1,18 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
 import { client } from './generated/client.gen'
 import { createClient } from './generated/client'
+import { isConnectionError, useConnectionStore } from '../stores/connection'
 
 export const csrfHeaders = { 'X-MoneyTrack-CSRF': '1' }
 export const authClient = createClient({ baseURL: '', withCredentials: true, timeout: 15000 })
 client.setConfig({ baseURL: '', withCredentials: true, timeout: 15000 })
+
+for (const api of [client, authClient]) {
+  api.instance.interceptors.response.use(undefined, error => {
+    if (isConnectionError(error)) useConnectionStore().fail()
+    return Promise.reject(error)
+  })
+}
 
 type RetryConfig = InternalAxiosRequestConfig & { moneytrackRetried?: boolean; moneytrackSession?: number }
 

@@ -4,6 +4,7 @@ import { authGuest, authLogin, authLogout, authMe, authRefresh, authRegister } f
 import type { UserResponse } from '../api/generated/types.gen'
 import { authClient, csrfHeaders, installAuthInterceptor } from '../api/http'
 import { useLocaleStore } from './locale'
+import axios from 'axios'
 
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(null)
@@ -34,7 +35,8 @@ export const useAuthStore = defineStore('auth', () => {
         if (currentSession !== session || signingOut) return null
         accessToken.value = result.data.accessToken
         return accessToken.value
-      } catch {
+      } catch (error) {
+        if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error
         if (currentSession === session) clear()
         return null
       } finally {
@@ -74,11 +76,9 @@ export const useAuthStore = defineStore('auth', () => {
       try {
         if (await refresh()) await loadUser()
         else await ensureGuest()
-      } catch {
-        clear()
-        await locale.load()
-      } finally {
         initialized.value = true
+      } finally {
+        initializePromise = null
       }
     })()
     return initializePromise

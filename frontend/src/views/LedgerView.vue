@@ -10,8 +10,8 @@ const locale = useLocaleStore()
 const t = locale.t
 const categories = ref<CategoryResponse[]>([])
 const rows = ref<TransactionResponse[]>([])
-const summary = ref<SummaryResponse>({ income: 0, expense: 0, balance: 0 })
-const loading = ref(false), busy = ref(false), dialog = ref(false), filterOpen = ref(false), picker = ref(false)
+const summary = ref<SummaryResponse | null>(null)
+const loading = ref(true), busy = ref(false), dialog = ref(false), filterOpen = ref(false), picker = ref(false)
 const error = ref(''), formError = ref('')
 const deleting = ref<TransactionResponse | null>(null)
 const editId = ref<number | string | null>(null)
@@ -31,12 +31,12 @@ const typeName = (type: TransactionType) => type === 'Income' ? t('ledger.income
 const selected = computed(() => categories.value.find(category => String(category.id) === form.value.categoryId))
 const filterCategoryOptions = computed(() => [{ label: t('ledger.allCategories'), value: '' }, ...categories.value.filter(category => category.type === filters.value.type).map(category => ({ label: `${category.name}（${typeName(category.type)}）`, value: String(category.id), icon: category.icon }))])
 const filterTypeOptions = computed(() => [{ label: t('ledger.all'), value: '' }, { label: t('ledger.income'), value: 'Income' }, { label: t('ledger.expense'), value: 'Expense' }])
-const incomeShare = computed(() => { const total = Number(summary.value.income) + Number(summary.value.expense); return total ? Number(summary.value.income) / total * 100 : 0 })
-const metrics = computed(() => [
+const incomeShare = computed(() => { const total = Number(summary.value?.income) + Number(summary.value?.expense); return total ? Number(summary.value?.income) / total * 100 : 0 })
+const metrics = computed(() => summary.value ? [
   { key: 'balance', label: t('ledger.balance'), value: summary.value.balance, share: incomeShare.value },
   { key: 'income', label: t('ledger.income'), value: summary.value.income, share: incomeShare.value },
   { key: 'expense', label: t('ledger.expense'), value: summary.value.expense, share: Number(summary.value.income) + Number(summary.value.expense) ? 100 - incomeShare.value : 0 },
-])
+] : [])
 const groups = computed(() => { const result: { date: string; rows: TransactionResponse[] }[] = []; for (const row of rows.value) { const last = result.at(-1); if (last?.date === row.date) last.rows.push(row); else result.push({ date: row.date, rows: [row] }) } return result })
 const dateLabel = computed(() => filters.value.from ? `${filters.value.from} – ${filters.value.to || filters.value.from}` : t('ledger.range'))
 const generation = ref(0)
@@ -47,7 +47,7 @@ function quick(days: number) { setRange({ from: dateToday(days - 1), to: dateTod
 function top() { scrollArea.value?.scrollTo({ top: 0, behavior: 'smooth' }) }
 function scroll() { scrollTop.value = scrollArea.value?.scrollTop ?? 0; if (scrollTop.value > 0) filterOpen.value = false }
 async function load() {
-  const id = ++sequence; generation.value = id; error.value = ''; loading.value = true; hasMore.value = false; rows.value = []; scrollArea.value?.scrollTo(0, 0)
+  const id = ++sequence; generation.value = id; error.value = ''; loading.value = true; hasMore.value = false; rows.value = []; categories.value = []; summary.value = null; scrollArea.value?.scrollTo(0, 0)
   try {
     const [a, b, c] = await Promise.all([categoriesGetAll({ throwOnError: true }), transactionsPage({ query: { ...query(), size: pageSize, offset: 0 }, throwOnError: true }), transactionsSummary({ query: query(), throwOnError: true })])
     if (id !== sequence) return
@@ -59,7 +59,7 @@ async function more(_index: number, done: (stop?: boolean) => void) {
   if (!hasMore.value || loading.value) { done(!hasMore.value); return }
   const id = sequence
   try { const {data} = await transactionsPage({ query: { ...query(), size: pageSize, offset: rows.value.length }, throwOnError: true }); if (id !== sequence) { done(true); return }; rows.value.push(...data.items); hasMore.value = data.hasMore; done(!hasMore.value) }
-  catch (e) { error.value = errorMessage(e); done(true) }
+  catch (e) { if (id === sequence) { error.value = errorMessage(e); rows.value = []; categories.value = []; summary.value = null; hasMore.value = false }; done(true) }
 }
 function search() { applied.value = { ...filters.value }; filterOpen.value = false; void load() }
 function reset() { filters.value = { from: '', to: '', categoryId: '', type: '' }; dateRange.value = null; search() }
@@ -82,14 +82,14 @@ onMounted(load)
 <template>
   <section class="ledger-screen">
     <header class="row items-center justify-between q-mb-sm"><h1>{{t('nav.ledger')}}</h1></header>
-    <div class="row q-col-gutter-sm q-mb-sm" aria-label="收支統計">
+    <div v-if="summary !== null && !error" class="row q-col-gutter-sm q-mb-sm" aria-label="收支統計">
       <div v-for="metric in metrics" :key="metric.key" class="col-4"><q-card flat bordered class="metric" :class="metric.key"><q-card-section>
         <small>{{metric.label}}</small><strong :data-testid="metric.key">{{money(metric.value)}}</strong>
         <div class="row items-center q-gutter-xs q-mt-xs"><span class="ratio-pie" :style="{'--ratio': `${metric.share}%`, '--pie-a': metric.key==='expense'?'#d98980':'#50b28b', '--pie-b': metric.key==='expense'?'#50b28b':'#d98980'}"/><small>{{Math.round(metric.share)}}%</small></div>
       </q-card-section></q-card></div>
     </div>
-    <q-banner v-if="error" class="bg-red-1 text-negative" role="alert">{{error}}</q-banner>
-    <div class="row items-center justify-between q-mb-sm"><h2>{{t('ledger.records')}} · {{rows.length}}</h2><div class="row q-gutter-sm">
+    <q-banner v-if="error" class="bg-red-1 text-negative" role="alert">{{error}}<template #action><q-btn flat round :icon="matRestartAlt" :aria-label="t('connection.retry')" @click="load"/></template></q-banner>
+    <div class="row items-center justify-between q-mb-sm"><h2>{{t('ledger.records')}}<template v-if="!loading && !error"> · {{rows.length}}</template></h2><div class="row q-gutter-sm">
       <q-btn round :color="filterOpen?'primary':'grey-7'" :flat="!filterOpen" :icon="matFilterList" :aria-label="t('ledger.filter')" :aria-expanded="filterOpen" @click="filterOpen=!filterOpen"><q-tooltip>{{t('ledger.filter')}}</q-tooltip></q-btn>
       <q-btn round unelevated color="primary" :icon="matAdd" :aria-label="t('ledger.add')" :disable="loading || !categories.length" @click="open()"><q-tooltip>{{t('ledger.add')}}</q-tooltip></q-btn>
     </div></div>
@@ -102,9 +102,9 @@ onMounted(load)
       </q-form>
     </q-card-section></q-card></q-slide-transition>
     <div class="records-wrap"><div ref="scrollArea" class="records-scroll" data-testid="records-scroll" @scroll="scroll">
-      <div v-if="loading" class="text-center q-pa-md"><q-spinner/></div>
-      <div v-else-if="!rows.length" class="text-center muted q-pa-md"><p>{{t('ledger.empty')}}</p><q-btn v-if="!categories.length" :icon="matAdd" :aria-label="t('category.create')" :to="{name:'categories'}" round flat color="primary"><q-tooltip>{{t('category.create')}}</q-tooltip></q-btn></div>
-      <q-infinite-scroll v-else :key="generation" :scroll-target="scrollArea || undefined" :disable="!hasMore" :offset="120" @load="more">
+      <div v-if="loading" class="text-center q-pa-md" role="status"><q-spinner/> {{t('common.loading')}}</div>
+      <div v-else-if="!error && !rows.length" class="text-center muted q-pa-md"><p>{{t('ledger.empty')}}</p><q-btn v-if="!categories.length" :icon="matAdd" :aria-label="t('category.create')" :to="{name:'categories'}" round flat color="primary"><q-tooltip>{{t('category.create')}}</q-tooltip></q-btn></div>
+      <q-infinite-scroll v-else-if="!error" :key="generation" :scroll-target="scrollArea || undefined" :disable="!hasMore" :offset="120" @load="more">
         <div v-for="group in groups" :key="group.date"><div class="date-group">{{group.date}}</div><q-list separator>
           <q-item v-for="row in group.rows" :key="row.id" clickable dense class="ledger-record" data-testid="transaction-row" @click="open(row)">
             <q-item-section avatar><q-icon :name="categoryIcon(row.categoryIcon)" size="24px"/></q-item-section>
