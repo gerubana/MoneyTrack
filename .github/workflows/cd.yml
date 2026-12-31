@@ -5,6 +5,7 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  deployment_status:
 
 permissions:
   contents: read
@@ -15,16 +16,29 @@ concurrency:
 
 jobs:
   publish:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    if: >-
+      (vars.MONEYTRACK_DEPLOY_TARGET != 'railway' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (vars.MONEYTRACK_DEPLOY_TARGET == 'railway' && github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment_status.creator.login == 'railway-app[bot]' && github.event.deployment.environment == 'ingenious-achievement / production')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+      actions: read
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
+      - name: Verify Railway release passed CI
+        if: github.event_name == 'deployment_status'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ github.event.deployment.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RELEASE_SHA&event=push&status=success" \
+            --jq '.total_count' | grep -Eq '^[1-9][0-9]*$'
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -36,10 +50,10 @@ jobs:
           context: backend/MoneyTrack.Api
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha }}
+          tags: ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
           labels: org.opencontainers.image.source=https://github.com/gerubana/MoneyTrack
       - name: Verify published platforms
-        run: docker buildx imagetools inspect ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha }}
+        run: docker buildx imagetools inspect ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
 
   deploy:
     needs: publish
@@ -53,11 +67,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
       - name: Check current main revision
         shell: bash
         env:
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
         run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -71,7 +85,7 @@ jobs:
         if: vars.MONEYTRACK_DEPLOY_TARGET != 'railway'
         shell: bash
         env:
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
           SSH_HOST: ${{ secrets.OCI_SSH_HOST }}
           SSH_USER: ${{ secrets.OCI_SSH_USER }}
           SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
@@ -93,7 +107,7 @@ jobs:
         if: vars.MONEYTRACK_DEPLOY_TARGET == 'railway'
         shell: bash
         env:
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
           API_ORIGIN: ${{ vars.RAILWAY_API_ORIGIN }}
         run: |
           set -euo pipefail
