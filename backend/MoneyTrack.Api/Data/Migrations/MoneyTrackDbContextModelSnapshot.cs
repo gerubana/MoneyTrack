@@ -1146,6 +1146,66 @@ namespace MoneyTrack.Api.Data.Migrations
                         new
                         {
                             Locale = "zh-TW",
+                            Key = "connection.starting",
+                            Value = "正在連線至 MoneyTrack"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "connection.starting",
+                            Value = "Connecting to MoneyTrack"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "connection.wait",
+                            Value = "服務可能正在啟動，請稍候。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "connection.wait",
+                            Value = "The service may be starting. Please wait."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "connection.failed",
+                            Value = "無法連線至伺服器"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "connection.failed",
+                            Value = "Unable to connect to the server"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "connection.retryHint",
+                            Value = "請確認網路連線，稍後重新連線。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "connection.retryHint",
+                            Value = "Check your internet connection and try again."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "connection.retry",
+                            Value = "重新連線"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "connection.retry",
+                            Value = "Reconnect"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
                             Key = "common.actions",
                             Value = "操作"
                         },
