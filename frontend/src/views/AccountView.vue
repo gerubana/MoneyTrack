@@ -6,9 +6,12 @@ import { csrfHeaders } from '../api/http'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useLocaleStore } from '../stores/locale'
+import { useConnectionStore } from '../stores/connection'
 import { errorMessage } from '../api/errors'
 const auth = useAuthStore()
 const locale = useLocaleStore()
+const connection = useConnectionStore()
+const frontendVersion = __MONEYTRACK_FRONTEND_VERSION__
 const router = useRouter()
 const busy = ref(false)
 const error = ref('')
@@ -88,6 +91,10 @@ async function logout() {
         :label="locale.t('nav.language')" outlined emit-value map-options :loading="busy" :disable="busy"
         data-testid="language-select" @update:model-value="selectLanguage"/>
       <q-banner v-if="error" rounded class="bg-red-1 text-negative q-mt-md" role="alert">{{error}}</q-banner>
+      <div class="muted text-caption q-mt-md" data-testid="app-versions">
+        <div>Frontend v{{ frontendVersion }}</div>
+        <div v-if="connection.backendVersion">Backend v{{ connection.backendVersion }}</div>
+      </div>
     </q-card-section>
   </q-card>
 </template>

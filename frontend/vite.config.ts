@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { version } from './package.json'
 
 export default defineConfig({
   plugins: [vue()],
+  define: { __MONEYTRACK_FRONTEND_VERSION__: JSON.stringify(version) },
   server: { proxy: { '/api': 'http://localhost:8080' } },
 })

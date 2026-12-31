@@ -1,0 +1,1 @@
+declare const __MONEYTRACK_FRONTEND_VERSION__: string

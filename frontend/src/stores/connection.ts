@@ -7,6 +7,7 @@ export const isConnectionError = (error: unknown) => axios.isAxiosError(error)
 
 export const useConnectionStore = defineStore('connection', () => {
   const state = ref<'starting' | 'ready' | 'error'>('starting')
+  const backendVersion = ref<string | null>(null)
   let pending: Promise<boolean> | undefined
 
   function fail() {
@@ -17,7 +18,10 @@ export const useConnectionStore = defineStore('connection', () => {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const response = await axios.get('/api/status', { timeout: 12000 })
-        if (response.data?.service === 'MoneyTrack' && response.data?.status === 'ready') return
+        if (response.data?.service === 'MoneyTrack' && response.data?.status === 'ready') {
+          backendVersion.value = typeof response.data.version === 'string' ? response.data.version : null
+          return
+        }
       } catch (error) {
         if (!isConnectionError(error)) throw error
       }
@@ -46,5 +50,5 @@ export const useConnectionStore = defineStore('connection', () => {
     return pending
   }
 
-  return { state, initialize, fail }
+  return { state, backendVersion, initialize, fail }
 })
