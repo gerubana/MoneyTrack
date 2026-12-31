@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -21,14 +22,34 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: '10.0.x'
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Check manual release version increase
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_TARGET: ${{ vars.MONEYTRACK_DEPLOY_TARGET }}
+        run: |
+          set -euo pipefail
+          event=workflow_run
+          if [[ "$DEPLOY_TARGET" == railway ]]; then event=deployment_status; fi
+          baseline=''
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cd.yml/runs?event=$event&status=success&per_page=100" --jq '.workflow_runs[] | [.id,.head_sha] | @tsv')
+          while IFS=$'\t' read -r run_id sha; do
+            if [[ -z "$run_id" ]]; then continue; fi
+            deployed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '[.jobs[] | select(.name == "deploy" and .conclusion == "success")] | length')
+            if [[ "$deployed" != 0 ]]; then baseline="$sha"; break; fi
+          done <<< "$releases"
+          if [[ -n "$baseline" ]]; then git fetch --no-tags origin "$baseline"; fi
+          node scripts/check-release-version.mjs "$baseline"
+      - name: Test version comparison
+        run: node --test scripts/check-release-version.test.mjs
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
       - name: Backend build and unit tests
         run: dotnet test MoneyTrack.slnx --configuration Release
       - name: Install frontend dependencies

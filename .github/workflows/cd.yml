@@ -53,6 +53,8 @@ jobs:
       (vars.MONEYTRACK_DEPLOY_TARGET == 'railway' && github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment_status.creator.login == 'railway-app[bot]' && github.event.deployment.environment == 'ingenious-achievement / production')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      already_released: ${{ steps.release-check.outputs.already_released }}
     permissions:
       contents: read
       packages: write
@@ -71,13 +73,34 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RELEASE_SHA&branch=main&status=success&per_page=100" \
             --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length' | grep -Eq '^[1-9][0-9]*$'
+      - name: Skip duplicate Railway completion notification
+        id: release-check
+        if: github.event_name == 'deployment_status'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ github.event.deployment.sha }}
+        run: |
+          set -euo pipefail
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cd.yml/runs?head_sha=$RELEASE_SHA&event=deployment_status&status=success" --jq '.workflow_runs[].id')
+          while IFS= read -r run_id; do
+            if [[ -z "$run_id" ]]; then continue; fi
+            deployed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '[.jobs[] | select(.name == "deploy" and .conclusion == "success")] | length')
+            if [[ "$deployed" != 0 ]]; then
+              echo 'already_released=true' >> "$GITHUB_OUTPUT"
+              echo 'This Railway revision has already been released to Pages.'
+              break
+            fi
+          done <<< "$releases"
       - uses: docker/setup-buildx-action@v3
+        if: steps.release-check.outputs.already_released != 'true'
       - uses: docker/login-action@v3
+        if: steps.release-check.outputs.already_released != 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
+        if: steps.release-check.outputs.already_released != 'true'
         with:
           context: backend/MoneyTrack.Api
           platforms: linux/amd64,linux/arm64
@@ -85,11 +108,12 @@ jobs:
           tags: ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
           labels: org.opencontainers.image.source=https://github.com/gerubana/MoneyTrack
       - name: Verify published platforms
+        if: steps.release-check.outputs.already_released != 'true'
         run: docker buildx imagetools inspect ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
 
   deploy:
     needs: publish
-    if: vars.MONEYTRACK_DEPLOY_ENABLED == 'true'
+    if: vars.MONEYTRACK_DEPLOY_ENABLED == 'true' && needs.publish.outputs.already_released != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
