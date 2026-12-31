@@ -17,7 +17,7 @@ export const useConnectionStore = defineStore('connection', () => {
   async function waitForServer() {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const response = await axios.get('/api/status', { timeout: 12000 })
+        const response = await axios.get('/api/status', { timeout: 6500 })
         if (response.data?.service === 'MoneyTrack' && response.data?.status === 'ready') {
           backendVersion.value = typeof response.data.version === 'string' ? response.data.version : null
           return
@@ -25,7 +25,7 @@ export const useConnectionStore = defineStore('connection', () => {
       } catch (error) {
         if (!isConnectionError(error)) throw error
       }
-      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1000))
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 500))
     }
     throw new Error('MoneyTrack service is unavailable')
   }

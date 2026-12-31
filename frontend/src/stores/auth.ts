@@ -50,10 +50,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function loadUser() {
     const currentSession = session
-    const result = await authMe({ throwOnError: true })
+    const [result] = await Promise.all([authMe({ throwOnError: true }), locale.load()])
     if (session !== currentSession) return
     user.value = result.data
-    await locale.load(result.data.locale)
+    if (result.data.locale && result.data.locale !== locale.locale) await locale.load(result.data.locale)
   }
 
   function ensureGuest(): Promise<void> {

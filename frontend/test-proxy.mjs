@@ -32,3 +32,13 @@ test('proxy forwards only allowed headers, trusted client address and session co
   assert.equal(response.headers.get('Cache-Control'), 'no-store')
   assert.match(response.headers.get('Set-Cookie'), /HttpOnly/)
 })
+
+test('proxy returns an uncached service error if Railway is unreachable', async t => {
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    assert.ok(options.signal instanceof AbortSignal)
+    throw new Error('upstream unavailable')
+  })
+  const response = await onRequest({ request: new Request('https://moneytrack.example.invalid/api/status'), env })
+  assert.equal(response.status, 503)
+  assert.equal(response.headers.get('Cache-Control'), 'no-store')
+})

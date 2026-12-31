@@ -15,7 +15,16 @@ export async function onRequest({ request, env }) {
   }
   headers.set('X-MoneyTrack-Origin', env.API_ORIGIN_KEY);
   headers.set('X-MoneyTrack-Client-IP', request.headers.get('CF-Connecting-IP') || 'unknown');
-  const result = await fetch(destination, { method: request.method, headers, body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body, redirect: 'manual' });
+  let result;
+  try {
+    result = await fetch(destination, {
+      method: request.method, headers,
+      body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
+      redirect: 'manual', signal: AbortSignal.timeout(14000)
+    });
+  } catch {
+    return new Response('Service unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
   const response = new Response(result.body, result);
   response.headers.set('Cache-Control', 'no-store');
   return response;

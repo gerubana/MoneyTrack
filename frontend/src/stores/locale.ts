@@ -2,10 +2,11 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { localizationGet, localizationPreference } from '../api/generated/sdk.gen'
 import type { LanguageOption } from '../api/generated/types.gen'
+import { authClient } from '../api/http'
 
 const connectionMessages: Record<string, [string, string]> = {
   'connection.starting': ['正在連線至 MoneyTrack', 'Connecting to MoneyTrack'],
-  'connection.wait': ['服務可能正在啟動，請稍候。', 'The service may be starting. Please wait.'],
+  'connection.wait': ['正在等待伺服器回應，服務可能正在啟動。', 'Waiting for the server. The service may be starting.'],
   'connection.failed': ['無法連線至伺服器', 'Unable to connect to the server'],
   'connection.retryHint': ['請確認網路連線，稍後重新連線。', 'Check your internet connection and try again.'],
   'connection.retry': ['重新連線', 'Reconnect'],
@@ -32,6 +33,7 @@ export const useLocaleStore = defineStore('locale', () => {
   async function load(preferred?: string | null) {
     const id = ++requestId
     const { data } = await localizationGet({
+      client: authClient,
       query: { locale: preferred || navigator.language },
       throwOnError: true,
     })
