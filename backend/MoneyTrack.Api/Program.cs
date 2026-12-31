@@ -158,7 +158,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapGet("/version", () => Results.Text(app.Configuration["RAILWAY_GIT_COMMIT_SHA"] ?? "local")).ExcludeFromDescription();
-app.MapGet("/api/status", () => Results.Ok(new { service = "MoneyTrack", status = "ready" }));
+app.MapGet("/api/status", () => Results.Ok(new { service = "MoneyTrack", status = "ready", version = typeof(Program).Assembly.GetName().Version!.ToString(3) }));
 app.MapControllers();
 if (app.Environment.IsDevelopment())
 {
