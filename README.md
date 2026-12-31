@@ -4,6 +4,14 @@
 
 MoneyTrack 是一套個人記帳管理系統，也是以 ASP.NET Core、Vue 3 與 MySQL 建構的全端作品集專案。提供訪客直接使用、會員跨裝置記帳、分類管理、收支統計以及繁體中文與英文介面，並以行動 App 風格設計響應式網頁。
 
+## 公開體驗
+
+- [MoneyTrack Demo](https://moneytrack-egv.pages.dev)
+- [API 健康檢查](https://moneytrack-production-ac4049df.up.railway.app/health)
+- [GitHub Actions](https://github.com/gerubana/MoneyTrack/actions)
+
+訪客可直接體驗獨立的虛構記帳資料及帳本重置，無需註冊。公開環境閒置後可能需要等待後端喚醒。
+
 ## 功能
 
 - 訪客帳本、會員註冊、登入、登出與資料所有權驗證。
@@ -160,7 +168,7 @@ npm run build
 npm run test:e2e
 ```
 
-測試結果：.NET 與 Vue build 通過、Docker 三個服務 healthy、記帳 API 17 組、會員 API 18 組、安全測試 5 組、Playwright E2E 4 項及冒煙測試通過。
+測試涵蓋 .NET xUnit 25 項、記帳 API 17 組、會員 API 18 組、安全測試 5 組、Playwright E2E 6 項、Pages proxy 3 項及 Production Docker 防護 13 項。
 
 GitHub Actions 於 main push 與 pull request 自動建置、啟動測試容器、執行 API 與瀏覽器測試，並檢查 OpenAPI 生成檔與 Git 版本是否一致。
 
@@ -170,8 +178,20 @@ GitHub Actions 於 main push 與 pull request 自動建置、啟動測試容器�
 - [會員驗證與安全流程](docs/AUTHENTICATION.md)
 - [訪客、多語化與 App 介面](docs/GUEST_LOCALIZATION.md)
 
-## 開發狀態
+## 雲端部署與 CI/CD
 
-目前提供本機 Docker Compose 開發環境，以及正式環境 Compose、訪客範例帳本與重置、限流測試、CI 後的容器發布工作流程。公開 Demo 等待主機及網域設定。
+```mermaid
+flowchart LR
+    U[Browser] -->|HTTPS| P[Cloudflare Pages / Vue SPA]
+    P -->|Same-origin Pages Function| R[Railway / ASP.NET Core Docker]
+    R -->|MySQL protocol / TLS| D[(TiDB Cloud)]
+    G[GitHub main push] --> C[CI tests]
+    C -->|Success| R
+    C -->|Success| CD[CD / GitHub Actions]
+    CD --> I[GHCR multi-arch image]
+    CD -->|Railway revision and health verified| P
+```
 
-正式環境使用 `compose.production.yaml`，API 與 MySQL 保留於 Docker 內部網路，Pages Functions 同源代理 API；Production 關閉 Swagger UI。`scripts/test-production.ps1` 可使用 PowerShell 7 在獨立測試專案驗證正式環境，`node --test frontend/test-proxy.mjs` 驗證代理邏輯。
+正式環境的 Vue SPA 透過 Cloudflare Pages Functions 同源代理存取 Railway API，後端透過 TLS 連線至 TiDB Cloud。GitHub Actions 在 CI 成功後發佈雙架構 Docker Image，確認 Railway 的版本與健康狀態，再部署 Pages 並測試公開網址。部署金鑰存放在雲端平台的環境變數與 Secrets 中。
+
+本機使用 Docker Compose 與 MySQL 8.4。`compose.production.yaml` 提供自架部署參考，Production 關閉 Swagger UI。`scripts/test-production.ps1` 可使用 PowerShell 7 在獨立測試專案驗證正式環境，`node --test frontend/test-proxy.mjs` 驗證代理邏輯。
