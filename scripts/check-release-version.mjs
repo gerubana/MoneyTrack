@@ -25,7 +25,7 @@ export function hasVersionAdvance(current, previous) {
     || compareVersions(current.backend, previous.backend) > 0
 }
 
-function readVersions(read, legacy = false) {
+export function readVersions(read, legacy = false) {
   const frontend = JSON.parse(read(frontendPath)).version
   const backend = read(backendPath).match(/<Version>\s*([^<]+?)\s*<\/Version>/)?.[1] ?? (legacy ? '0.0.0' : '')
   compareVersions(frontend, frontend)

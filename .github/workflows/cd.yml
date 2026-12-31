@@ -1,198 +1,145 @@
 name: CD
+run-name: Release ${{ github.event.workflow_run.head_sha }}
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  deployment_status:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: release-main
   cancel-in-progress: false
 
+env:
+  RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+
 jobs:
-  request-railway-redeploy:
+  plan:
     if: >-
       vars.MONEYTRACK_DEPLOY_ENABLED == 'true' && vars.MONEYTRACK_DEPLOY_TARGET == 'railway' &&
-      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+      github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: production
+    outputs:
+      frontend: ${{ steps.plan.outputs.frontend }}
+      backend: ${{ steps.plan.outputs.backend }}
+      frontend_version: ${{ steps.plan.outputs.frontend_version }}
+      backend_version: ${{ steps.plan.outputs.backend_version }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-      - name: Redeploy verified commit on Railway
+          ref: ${{ env.RELEASE_SHA }}
+      - run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - id: plan
         env:
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-plan.mjs
+      - name: Verify selected component tests passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          FRONTEND: ${{ steps.plan.outputs.frontend }}
+          BACKEND: ${{ steps.plan.outputs.backend }}
+        run: |
+          set -euo pipefail
+          for component in frontend backend; do
+            if [[ "$component" == frontend && "$FRONTEND" != true || "$component" == backend && "$BACKEND" != true ]]; then continue; fi
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/jobs?per_page=100" | jq -e --arg job "$component-test" 'any(.jobs[]; .name == $job and .conclusion == "success")'
+          done
+
+  deploy-backend:
+    needs: plan
+    if: needs.plan.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend/MoneyTrack.Api
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/gerubana/moneytrack-api:${{ env.RELEASE_SHA }}
+          labels: org.opencontainers.image.source=https://github.com/gerubana/MoneyTrack
+      - run: docker buildx imagetools inspect "ghcr.io/gerubana/moneytrack-api:$RELEASE_SHA"
+      - name: Deploy verified backend and run startup migrations
+        id: railway
+        env:
           RAILWAY_PROJECT_TOKEN: ${{ secrets.RAILWAY_PROJECT_TOKEN }}
           RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
           RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
         run: |
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
-          test -n "$RAILWAY_PROJECT_TOKEN"
-          test -n "$RAILWAY_SERVICE_ID"
-          test -n "$RAILWAY_ENVIRONMENT_ID"
-          jq -n --arg serviceId "$RAILWAY_SERVICE_ID" --arg environmentId "$RAILWAY_ENVIRONMENT_ID" \
-            --arg commitSha "$RELEASE_SHA" \
-            '{query:"mutation Deploy($serviceId: String!, $environmentId: String!, $commitSha: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId, commitSha: $commitSha) }",variables:{$serviceId,$environmentId,$commitSha}}' \
-            | curl --fail --silent --show-error --max-time 30 https://backboard.railway.com/graphql/v2 \
-                --header "Project-Access-Token: $RAILWAY_PROJECT_TOKEN" --header 'Content-Type: application/json' --data-binary @- \
-            | jq -e 'if (.errors // [] | length) > 0 then error("Railway rejected the deployment request") else .data.serviceInstanceDeployV2 | select(type == "string" and length > 0) end'
-
-  publish:
-    if: >-
-      (vars.MONEYTRACK_DEPLOY_TARGET != 'railway' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) ||
-      (vars.MONEYTRACK_DEPLOY_TARGET == 'railway' && github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment_status.creator.login == 'railway-app[bot]' && github.event.deployment.environment == 'ingenious-achievement / production')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      already_released: ${{ steps.release-check.outputs.already_released }}
-    permissions:
-      contents: read
-      packages: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
-      - name: Verify Railway release passed CI
-        if: github.event_name == 'deployment_status'
+          deployment=$(jq -n --arg serviceId "$RAILWAY_SERVICE_ID" --arg environmentId "$RAILWAY_ENVIRONMENT_ID" --arg commitSha "$RELEASE_SHA"             '{query:"mutation Deploy($serviceId: String!, $environmentId: String!, $commitSha: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId, commitSha: $commitSha) }",variables:{$serviceId,$environmentId,$commitSha}}'             | curl --fail --silent --show-error --max-time 30 https://backboard.railway.com/graphql/v2                 --header "Project-Access-Token: $RAILWAY_PROJECT_TOKEN" --header 'Content-Type: application/json' --data-binary @-             | jq -er 'if (.errors // [] | length) > 0 then error("Railway rejected the deployment request") else .data.serviceInstanceDeployV2 | select(type == "string" and length > 0) end')
+          echo "deployment=$deployment" >> "$GITHUB_OUTPUT"
+      - name: Wait for Railway deployment, migration and health
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_SHA: ${{ github.event.deployment.sha }}
-        run: |
-          set -euo pipefail
-          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RELEASE_SHA&branch=main&status=success&per_page=100" \
-            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length' | grep -Eq '^[1-9][0-9]*$'
-      - name: Skip duplicate Railway completion notification
-        id: release-check
-        if: github.event_name == 'deployment_status'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_SHA: ${{ github.event.deployment.sha }}
-        run: |
-          set -euo pipefail
-          releases=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cd.yml/runs?head_sha=$RELEASE_SHA&event=deployment_status&status=success" --jq '.workflow_runs[].id')
-          while IFS= read -r run_id; do
-            if [[ -z "$run_id" ]]; then continue; fi
-            deployed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '[.jobs[] | select(.name == "deploy" and .conclusion == "success")] | length')
-            if [[ "$deployed" != 0 ]]; then
-              echo 'already_released=true' >> "$GITHUB_OUTPUT"
-              echo 'This Railway revision has already been released to Pages.'
-              break
-            fi
-          done <<< "$releases"
-      - uses: docker/setup-buildx-action@v3
-        if: steps.release-check.outputs.already_released != 'true'
-      - uses: docker/login-action@v3
-        if: steps.release-check.outputs.already_released != 'true'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
-        if: steps.release-check.outputs.already_released != 'true'
-        with:
-          context: backend/MoneyTrack.Api
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
-          labels: org.opencontainers.image.source=https://github.com/gerubana/MoneyTrack
-      - name: Verify published platforms
-        if: steps.release-check.outputs.already_released != 'true'
-        run: docker buildx imagetools inspect ghcr.io/gerubana/moneytrack-api:${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
-
-  deploy:
-    needs: publish
-    if: vars.MONEYTRACK_DEPLOY_ENABLED == 'true' && needs.publish.outputs.already_released != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: production
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
-      - name: Check current main revision
-        shell: bash
-        env:
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
-        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - working-directory: frontend
-        run: npm ci && npm run build
-      - name: Deploy backend over SSH
-        if: vars.MONEYTRACK_DEPLOY_TARGET != 'railway'
-        shell: bash
-        env:
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
-          SSH_HOST: ${{ secrets.OCI_SSH_HOST }}
-          SSH_USER: ${{ secrets.OCI_SSH_USER }}
-          SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
-          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/moneytrack
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          target="$SSH_USER@$SSH_HOST"
-          ssh -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" 'mkdir -p ~/moneytrack/deploy && test -f ~/moneytrack/.env.production'
-          scp -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes compose.production.yaml "$target:moneytrack/"
-          scp -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes deploy/apply.sh deploy/Caddyfile "$target:moneytrack/deploy/"
-          printf '%s' "$REGISTRY_TOKEN" | ssh -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" 'docker login ghcr.io --username gerubana --password-stdin'
-          ssh -i ~/.ssh/moneytrack -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" "cd ~/moneytrack && bash deploy/apply.sh ghcr.io/gerubana/moneytrack-api:$RELEASE_SHA"
-      - name: Wait for Railway backend revision and health
-        if: vars.MONEYTRACK_DEPLOY_TARGET == 'railway'
-        shell: bash
-        env:
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.event.deployment.sha }}
           API_ORIGIN: ${{ vars.RAILWAY_API_ORIGIN }}
+          RAILWAY_PROJECT_TOKEN: ${{ secrets.RAILWAY_PROJECT_TOKEN }}
+          DEPLOYMENT_ID: ${{ steps.railway.outputs.deployment }}
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 30); do
-            if [[ "$(curl --fail --silent --max-time 15 "$API_ORIGIN/version" || true)" == "$RELEASE_SHA" ]] && curl --fail --silent --max-time 15 "$API_ORIGIN/health" >/dev/null; then
+          for attempt in $(seq 1 60); do
+            status=$(jq -n --arg id "$DEPLOYMENT_ID" '{query:"query Deployment($id: String!) { deployment(id: $id) { status } }",variables:{$id}}'               | curl --fail --silent --show-error --max-time 15 https://backboard.railway.com/graphql/v2 --header "Project-Access-Token: $RAILWAY_PROJECT_TOKEN" --header 'Content-Type: application/json' --data-binary @-               | jq -r '.data.deployment.status // "UNKNOWN"' || true)
+            echo "Railway deployment: $status"
+            case "$status" in FAILED|CRASHED|REMOVED) exit 1;; esac
+            if [[ "$status" == SUCCESS && "$(curl --fail --silent --max-time 15 "$API_ORIGIN/version" || true)" == "$RELEASE_SHA" ]] && [[ "$(curl --fail --silent --max-time 15 "$API_ORIGIN/health" || true)" == Healthy ]]; then
               exit 0
             fi
             sleep 10
           done
           echo 'Railway release did not become healthy'
           exit 1
-      - name: Ensure Cloudflare Pages project exists
-        shell: bash
+      - name: Verify public API version
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEMO_URL: ${{ vars.MONEYTRACK_DEMO_URL }}
+          VERSION: ${{ needs.plan.outputs.backend_version }}
         run: |
-          set -euo pipefail
-          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
-          authorization="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --header "$authorization" "$endpoint/moneytrack")
-          if [[ "$status" == 404 ]]; then
-            curl --fail --silent --show-error --output /dev/null --header "$authorization" \
-              --header 'Content-Type: application/json' \
-              --data '{"name":"moneytrack","production_branch":"main"}' "$endpoint"
-          else
-            test "$status" = 200
-          fi
+          curl --fail --silent --show-error --retry 5 "$DEMO_URL/api/status" | jq -e --arg version "$VERSION" '.status == "ready" and .version == $version'
+
+  deploy-frontend:
+    needs: [plan, deploy-backend]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.frontend == 'true' && (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        env:
+          MONEYTRACK_RELEASE_SHA: ${{ env.RELEASE_SHA }}
+        run: npm ci && npm run build
+      - run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
       - name: Upload frontend to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
@@ -200,10 +147,17 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: frontend
           command: pages deploy dist --project-name=moneytrack --branch=main
-      - name: Verify public demo
-        shell: bash
+      - name: Verify public frontend revision and API connectivity
         env:
           DEMO_URL: ${{ vars.MONEYTRACK_DEMO_URL }}
+          VERSION: ${{ needs.plan.outputs.frontend_version }}
         run: |
-          curl --fail --silent --show-error --retry 5 "$DEMO_URL/" | grep -q MoneyTrack
-          curl --fail --silent --show-error --retry 5 "$DEMO_URL/api/status" | grep -q ready
+          set -euo pipefail
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent --max-time 15 "$DEMO_URL/version.json?revision=$RELEASE_SHA" | jq -e --arg version "$VERSION" --arg revision "$RELEASE_SHA" '.version == $version and .revision == $revision'; then
+              curl --fail --silent --show-error --retry 5 "$DEMO_URL/api/status" | jq -e '.status == "ready"'
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

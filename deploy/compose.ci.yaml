@@ -1,0 +1,4 @@
+services:
+  api:
+    image: ${CI_API_IMAGE:?required}
+    pull_policy: never

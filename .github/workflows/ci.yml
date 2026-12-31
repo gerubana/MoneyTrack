@@ -1,5 +1,5 @@
 name: CI
-run-name: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'CI - Manual release' || format('CI - {0}', github.event_name) }}
+run-name: ${{ github.event_name == 'workflow_dispatch' && 'CI - Manual release' || format('CI - {0}', github.event_name) }}
 
 on:
   push:
@@ -17,9 +17,94 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.plan.outputs.frontend }}
+      backend: ${{ steps.plan.outputs.backend }}
+      frontend_sha: ${{ steps.plan.outputs.frontend_sha }}
+      backend_sha: ${{ steps.plan.outputs.backend_sha }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node --test scripts/check-release-version.test.mjs scripts/release-plan.test.mjs
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONEYTRACK_REQUIRE_ADVANCE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: node scripts/release-plan.mjs
+
+  backend-test:
+    needs: plan
+    if: needs.plan.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test MoneyTrack.slnx --configuration Release
+      - id: test-config
+        run: bash scripts/init-ci-env.sh
+      - run: docker compose up --build -d --wait api
+      - name: API integration and security tests
+        shell: pwsh
+        run: |
+          ./scripts/test-ledger-api.ps1
+          ./scripts/test-auth-api.ps1
+          ./scripts/test-auth-security.ps1
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Validate generated API contract
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run gen:api
+          git diff --exit-code -- src/api/generated
+          test -z "$(git status --porcelain -- src/api/generated)"
+      - name: Require frontend version increase for a changed API contract
+        if: needs.plan.outputs.frontend != 'true'
+        env:
+          BASELINE: ${{ needs.plan.outputs.frontend_sha }}
+        run: |
+          git fetch --no-tags origin "$BASELINE"
+          git diff --exit-code "$BASELINE" -- frontend/src/api/generated
+      - name: Production and public demo protections
+        shell: pwsh
+        run: ./scripts/test-production.ps1
+      - name: Save API image for frontend tests
+        if: needs.plan.outputs.frontend == 'true'
+        run: |
+          docker tag "$(docker compose images -q api | head -n1)" "moneytrack-ci-api:$GITHUB_SHA"
+          docker save "moneytrack-ci-api:$GITHUB_SHA" | gzip > "$RUNNER_TEMP/moneytrack-api.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: needs.plan.outputs.frontend == 'true'
+        with:
+          name: api-image
+          path: ${{ runner.temp }}/moneytrack-api.tar.gz
+          retention-days: 1
+      - name: Diagnostics
+        if: failure() && steps.test-config.outcome == 'success'
+        run: docker compose logs --no-color --tail=100
+      - if: always() && steps.test-config.outcome == 'success'
+        run: docker compose down
+
+  frontend-test:
+    needs: [plan, backend-test]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.frontend == 'true' && (needs.backend-test.result == 'success' || needs.backend-test.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CI_API_IMAGE: ${{ needs.plan.outputs.backend == 'true' && format('moneytrack-ci-api:{0}', github.sha) || format('ghcr.io/gerubana/moneytrack-api:{0}', needs.plan.outputs.backend_sha) }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -27,78 +112,47 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Check manual release version increase
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEPLOY_TARGET: ${{ vars.MONEYTRACK_DEPLOY_TARGET }}
-        run: |
-          set -euo pipefail
-          event=workflow_run
-          if [[ "$DEPLOY_TARGET" == railway ]]; then event=deployment_status; fi
-          baseline=''
-          releases=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cd.yml/runs?event=$event&status=success&per_page=100" --jq '.workflow_runs[] | [.id,.head_sha] | @tsv')
-          while IFS=$'\t' read -r run_id sha; do
-            if [[ -z "$run_id" ]]; then continue; fi
-            deployed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '[.jobs[] | select(.name == "deploy" and .conclusion == "success")] | length')
-            if [[ "$deployed" != 0 ]]; then baseline="$sha"; break; fi
-          done <<< "$releases"
-          if [[ -n "$baseline" ]]; then git fetch --no-tags origin "$baseline"; fi
-          node scripts/check-release-version.mjs "$baseline"
-      - name: Test version comparison
-        run: node --test scripts/check-release-version.test.mjs
-      - uses: actions/setup-dotnet@v5
+      - working-directory: frontend
+        run: npm ci && npm run build
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.backend == 'true'
         with:
-          dotnet-version: '10.0.x'
-      - name: Backend build and unit tests
-        run: dotnet test MoneyTrack.slnx --configuration Release
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-      - name: Create disposable test configuration
-        id: test-config
-        shell: bash
+          name: api-image
+          path: ${{ runner.temp }}
+      - if: needs.plan.outputs.backend == 'true'
+        run: docker load -i "$RUNNER_TEMP/moneytrack-api.tar.gz"
+      - uses: docker/login-action@v3
+        if: needs.plan.outputs.backend != 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - if: needs.plan.outputs.backend != 'true'
+        run: docker pull "$CI_API_IMAGE"
+      - id: test-config
+        run: bash scripts/init-ci-env.sh
+      - name: Start API image and build only frontend container
         run: |
-          cp .env.example .env
-          sed -i '/^MYSQL_PASSWORD=/d; /^MYSQL_ROOT_PASSWORD=/d; /^JWT_SIGNING_KEY=/d' .env
-          printf 'MYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\nJWT_SIGNING_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" "$(openssl rand -base64 32)" >> .env
-          docker compose config --quiet
-      - name: Docker build and health checks
-        run: docker compose up --build -d --wait
-      - name: API integration and security tests
+          docker compose -f compose.yaml -f deploy/compose.ci.yaml up --no-build -d --wait api
+          docker compose -f compose.yaml -f deploy/compose.ci.yaml up --build --no-deps -d --wait web
+      - name: Smoke test
         shell: pwsh
-        run: |
-          ./scripts/smoke-test.ps1
-          ./scripts/test-ledger-api.ps1
-          ./scripts/test-auth-api.ps1
-          ./scripts/test-auth-security.ps1
+        run: ./scripts/smoke-test.ps1
       - name: Validate generated API contract
         working-directory: frontend
-        shell: bash
         run: |
           npm run gen:api
           git diff --exit-code -- src/api/generated
           test -z "$(git status --porcelain -- src/api/generated)"
-          npm run build
-      - name: Install Playwright Chromium
-        working-directory: frontend
+      - working-directory: frontend
         run: npx playwright install --with-deps chromium
-      - name: Browser end-to-end tests
-        working-directory: frontend
+      - working-directory: frontend
         env:
           MONEYTRACK_BROWSER: chromium
         run: npm run test:e2e
-      - name: Pages API proxy tests
-        working-directory: frontend
+      - working-directory: frontend
         run: node --test test-proxy.mjs
-      - name: Production Compose and public demo protections
-        shell: pwsh
-        run: ./scripts/test-production.ps1
-      - name: Docker diagnostics
-        if: failure() && steps.test-config.outcome == 'success'
-        run: |
-          docker compose ps
-          docker compose logs --no-color --tail=100
-      - name: Stop test services
-        if: always() && steps.test-config.outcome == 'success'
-        run: docker compose down
+      - if: failure() && steps.test-config.outcome == 'success'
+        run: docker compose -f compose.yaml -f deploy/compose.ci.yaml logs --no-color --tail=100
+      - if: always() && steps.test-config.outcome == 'success'
+        run: docker compose -f compose.yaml -f deploy/compose.ci.yaml down
