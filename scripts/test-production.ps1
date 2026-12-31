@@ -40,12 +40,15 @@ try {
     $b.Authorization = 'Bearer ' + ($bGuest.Content | ConvertFrom-Json).accessToken
     $aRows = (Call '/api/transactions' GET $a).Content | ConvertFrom-Json
     $bRows = (Call '/api/transactions' GET $b).Content | ConvertFrom-Json
-    Check ($aRows.Count -eq 3 -and $bRows.Count -eq 3) 'Each visitor receives three sample transactions'
-    Check ((Call "/api/transactions/$($bRows[0].id)" GET $a).StatusCode -eq 404) 'Guests cannot access each other'
-    Check ((Call "/api/transactions/$($aRows[0].id)" DELETE $a).StatusCode -eq 204) 'Guest can edit own book'
+    Check ($aRows.Count -eq 0 -and $bRows.Count -eq 0) 'New visitors start with empty ledgers'
+    $aCategory = (Call '/api/categories' POST $a @{name='Visitor A';type='Expense';icon='restaurant'}).Content | ConvertFrom-Json
+    $bCategory = (Call '/api/categories' POST $b @{name='Visitor B';type='Expense';icon='restaurant'}).Content | ConvertFrom-Json
+    $aRow = (Call '/api/transactions' POST $a @{categoryId=$aCategory.id;amount=10;date='2026-12-27'}).Content | ConvertFrom-Json
+    $bRow = (Call '/api/transactions' POST $b @{categoryId=$bCategory.id;amount=20;date='2026-12-27'}).Content | ConvertFrom-Json
+    Check ((Call "/api/transactions/$($bRow.id)" GET $a).StatusCode -eq 404) 'Guests cannot access each other'
     $reset = Call '/api/demo/reset' POST $a
     Check ($reset.StatusCode -eq 204) "Guest reset endpoint ($($reset.StatusCode))"
-    Check ((((Call '/api/transactions' GET $a).Content | ConvertFrom-Json).Count -eq 3) -and (((Call '/api/transactions' GET $b).Content | ConvertFrom-Json)[0].id -eq $bRows[0].id)) 'Reset restores own samples and preserves other guest'
+    Check ((((Call '/api/transactions' GET $a).Content | ConvertFrom-Json).Count -eq 0) -and (((Call '/api/categories' GET $a).Content | ConvertFrom-Json).Count -eq 0) -and (((Call '/api/transactions' GET $b).Content | ConvertFrom-Json)[0].id -eq $bRow.id)) 'Reset clears own ledger and preserves other guest'
     $memberHeaders = @{'X-MoneyTrack-Origin'=$origin;'X-MoneyTrack-Client-IP'='192.0.2.3';'X-MoneyTrack-CSRF'='1'}
     $account = @{email=('demo-check-'+[Guid]::NewGuid().ToString('N')+'@example.invalid');password=('Test!aA1-'+[Guid]::NewGuid().ToString('N'))}
     Check ((Call '/api/auth/register' POST $memberHeaders $account).StatusCode -eq 201) 'Synthetic member registration'

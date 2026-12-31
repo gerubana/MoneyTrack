@@ -1507,25 +1507,25 @@ namespace MoneyTrack.Api.Data.Migrations
                         {
                             Locale = "zh-TW",
                             Key = "demo.reset",
-                            Value = "重置訪客範例帳本"
+                            Value = "清空訪客帳本"
                         },
                         new
                         {
                             Locale = "en-US",
                             Key = "demo.reset",
-                            Value = "Reset sample guest ledger"
+                            Value = "Clear guest ledger"
                         },
                         new
                         {
                             Locale = "zh-TW",
                             Key = "demo.confirm",
-                            Value = "將清除目前訪客帳本並載入虛構範例資料。確定重置？"
+                            Value = "將清除目前訪客帳本的所有紀錄及分類。確定清空？"
                         },
                         new
                         {
                             Locale = "en-US",
                             Key = "demo.confirm",
-                            Value = "Replace this guest ledger with fictional sample data?"
+                            Value = "Clear all transactions and categories in this guest ledger?"
                         },
                         new
                         {

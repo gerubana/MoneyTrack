@@ -130,8 +130,8 @@ public static class UiLanguages
         ("account.import", "匯入 CSV", "Import CSV"),
         ("account.importHint", "匯入會新增紀錄，請確認欄位與資料，避免重複匯入。", "Import appends records. Check columns and avoid importing duplicates."),
         ("account.imported", "匯入完成", "Import complete"),
-        ("demo.reset", "重置訪客範例帳本", "Reset sample guest ledger"),
-        ("demo.confirm", "將清除目前訪客帳本並載入虛構範例資料。確定重置？", "Replace this guest ledger with fictional sample data?"),
+        ("demo.reset", "清空訪客帳本", "Clear guest ledger"),
+        ("demo.confirm", "將清除目前訪客帳本的所有紀錄及分類。確定清空？", "Clear all transactions and categories in this guest ledger?"),
         ("demo.resetDone", "已重置訪客帳本", "Guest ledger reset"),
         ("error.generic", "操作失敗，請稍後再試。", "Something went wrong. Please try again.")
     ];

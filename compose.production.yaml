@@ -28,7 +28,6 @@ services:
       Database__Password: ${MYSQL_PASSWORD}
       Auth__SigningKey: ${JWT_SIGNING_KEY:?required}
       PublicApi__OriginKey: ${PUBLIC_API_ORIGIN_KEY:?required}
-      Demo__SeedOnGuestCreation: 'true'
       Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
     depends_on:
       db:

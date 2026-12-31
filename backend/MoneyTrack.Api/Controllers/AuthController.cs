@@ -7,7 +7,6 @@ using Microsoft.EntityFrameworkCore;
 using MoneyTrack.Api.Auth;
 using MoneyTrack.Api.Contracts;
 using MoneyTrack.Api.Data;
-using MoneyTrack.Api.Demo;
 using MoneyTrack.Api.Models;
 using MySql.Data.MySqlClient;
 
@@ -17,7 +16,7 @@ namespace MoneyTrack.Api.Controllers;
 [Route("api/auth")]
 public sealed class AuthController(
     UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn,
-    TokenService tokens, MoneyTrackDbContext db, IWebHostEnvironment environment, IConfiguration configuration, DemoLedger demo) : ControllerBase
+    TokenService tokens, MoneyTrackDbContext db, IWebHostEnvironment environment) : ControllerBase
 {
     [HttpPost("guest")]
     [AllowAnonymous]
@@ -49,7 +48,6 @@ public sealed class AuthController(
         if (!result.Succeeded)
             return IdentityError(result);
 
-        if (configuration.GetValue<bool>("Demo:SeedOnGuestCreation")) demo.Seed(visitor.Id);
         var session = await tokens.CreateAsync(visitor, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         WriteCookie(session.Refresh, session.RefreshExpiry, TokenService.GuestCookieName);
