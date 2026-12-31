@@ -54,7 +54,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/test-ledger-api.ps1
-          ./scripts/test-auth-api.ps1
+          ./scripts/test-auth-api.ps1 -ApiBase http://127.0.0.1:8080
           ./scripts/test-auth-security.ps1
       - uses: actions/setup-node@v6
         with:
