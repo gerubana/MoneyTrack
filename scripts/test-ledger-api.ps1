@@ -84,6 +84,10 @@ try {
     Check ([decimal]$total.income -eq ([decimal]$baseline.income + 1000.25) -and [decimal]$total.expense -eq ([decimal]$baseline.expense + 150.10) -and [decimal]$total.balance -eq ([decimal]$baseline.balance + 850.15)) 'Income, expense, balance'
     $categoryTotal = Request GET "/api/transactions/summary?categoryId=$($expense.id)&type=Expense" 200
     Check ($categoryTotal.income -eq 0 -and [decimal]$categoryTotal.expense -eq 150.10) 'Filtered summary'
+    $overview = Request GET "/api/transactions/dashboard?from=$day&to=$day&size=1" 200
+    Check ($overview.page.hasMore -and $overview.page.items.Count -eq 1 -and $overview.summary.income -eq $total.income -and $overview.summary.expense -eq $total.expense) 'Dashboard totals cover all matching records across pages'
+    $complete = Request GET "/api/transactions/dashboard?from=$day&to=$day&size=100" 200
+    Check (-not $complete.page.hasMore -and $complete.summary.income -eq $total.income -and $complete.summary.expense -eq $total.expense) 'Dashboard totals match complete page'
     $updated = Request PUT "/api/transactions/$($debit.id)" 200 @{ categoryId = $expense.id; amount = 200.50; date = $day; note = 'updated' }
     Check ([decimal]$updated.amount -eq 200.50 -and $updated.note -eq 'updated') 'Transaction update'
     Request POST '/api/transactions' 400 @{ categoryId = $expense.id; amount = 0; date = $day }

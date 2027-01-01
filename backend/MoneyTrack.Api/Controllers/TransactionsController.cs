@@ -43,8 +43,16 @@ public sealed class TransactionsController(MoneyTrackDbContext db) : ControllerB
                 .OrderBy(category => category.Type).ThenBy(category => category.Name)
                 .Select(category => new CategoryResponse(category.Id, category.Name, category.Type, category.Icon))
                 .ToListAsync(cancellationToken);
+            if (categories.Count == 0)
+                return new LedgerDashboard(categories, new TransactionPage([], false), new SummaryResponse(0m, 0m, 0m));
+
             var page = await ReadPage(query, size, 0, cancellationToken);
-            var summary = await ReadSummary(query, cancellationToken);
+            if (page.HasMore)
+                return new LedgerDashboard(categories, page, await ReadSummary(query, cancellationToken));
+
+            var income = page.Items.Where(row => row.Type == TransactionType.Income).Sum(row => row.Amount);
+            var expense = page.Items.Where(row => row.Type == TransactionType.Expense).Sum(row => row.Amount);
+            var summary = new SummaryResponse(income, expense, income - expense);
             return new LedgerDashboard(categories, page, summary);
         }
         finally
