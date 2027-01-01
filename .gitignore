@@ -27,3 +27,4 @@ frontend/playwright-report/
 # Local project documentation
 *.md
 /MoneyTrack-Guide.html
+docs/MoneyTrack-Guide.html
