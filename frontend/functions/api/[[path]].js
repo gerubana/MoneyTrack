@@ -4,12 +4,15 @@ export async function onRequest({ request, env }) {
   try { origin = new URL(env.API_ORIGIN); } catch { return new Response('Service unavailable', { status: 503 }); }
   if (origin.protocol !== 'https:' || origin.username || origin.password) return new Response('Service unavailable', { status: 503 });
   const incoming = new URL(request.url);
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.headers.get('Origin') !== incoming.origin) {
+  const sandbox = /^\/api\/sandbox\/(?:session|categories(?:\/\d+)?|transactions(?:\/(?:\d+|summary))?)$/.test(incoming.pathname);
+  const requestOrigin = request.headers.get('Origin');
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && requestOrigin !== incoming.origin && !(sandbox && requestOrigin === null)) {
     return new Response('Forbidden', { status: 403 });
   }
   const destination = new URL(incoming.pathname + incoming.search, origin.origin);
   const headers = new Headers();
   for (const name of ['Authorization', 'Cookie', 'Content-Type', 'Accept', 'Accept-Language', 'X-MoneyTrack-CSRF']) {
+    if (sandbox && name === 'Cookie') continue;
     const value = request.headers.get(name);
     if (value !== null) headers.set(name, value);
   }

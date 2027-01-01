@@ -14,6 +14,25 @@ test('proxy rejects cross-origin writes', async () => {
   assert.equal((await onRequest({ request, env })).status, 403)
 })
 
+test('sandbox allows server-to-server requests and never forwards application cookies', async t => {
+  const fake = t.mock.method(globalThis, 'fetch', async (destination, options) => {
+    assert.equal(destination.pathname, '/api/sandbox/categories')
+    assert.equal(options.headers.get('Authorization'), 'Bearer sandbox_test')
+    assert.equal(options.headers.get('Cookie'), null)
+    return new Response('{}', { status: 201 })
+  })
+  const request = new Request('https://moneytrack.example.invalid/api/sandbox/categories', { method: 'POST', headers: {
+    Authorization: 'Bearer sandbox_test', Cookie: 'moneytrack_refresh=existing', 'Content-Type': 'application/json'
+  }, body: '{}' })
+  assert.equal((await onRequest({ request, env })).status, 201)
+  assert.equal(fake.mock.callCount(), 1)
+  const invalid = new Request('https://moneytrack.example.invalid/api/sandbox/%2e%2e/auth/login', { method: 'POST' })
+  assert.equal((await onRequest({ request: invalid, env })).status, 403)
+  const crossOrigin = new Request('https://moneytrack.example.invalid/api/sandbox/session', { method: 'POST', headers: { Origin: 'https://other.example.invalid' } })
+  assert.equal((await onRequest({ request: crossOrigin, env })).status, 403)
+  assert.equal(fake.mock.callCount(), 1)
+})
+
 test('proxy forwards only allowed headers, trusted client address and session cookie', async (t) => {
   const fake = t.mock.method(globalThis, 'fetch', async (destination, options) => {
     assert.equal(destination.href, 'https://api.example.invalid/api/auth/refresh?x=1')
