@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -16,8 +17,18 @@ using MoneyTrack.Api.Models;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
 builder.Services.AddMemoryCache();
-builder.Services.AddOpenApi(options =>
+builder.Services.AddSingleton<SandboxStore>();
+if (builder.Environment.IsDevelopment())
+    builder.Services.AddOpenApi(options => ConfigureOpenApi(options, useRelativeServer: false));
+builder.Services.AddOpenApi("public", options => ConfigureOpenApi(options, useRelativeServer: true));
+
+static void ConfigureOpenApi(OpenApiOptions options, bool useRelativeServer)
 {
+    options.ShouldInclude = description =>
+    {
+        var sandbox = description.RelativePath?.StartsWith("api/sandbox/", StringComparison.Ordinal) == true;
+        return sandbox == useRelativeServer;
+    };
     options.AddSchemaTransformer((schema, context, cancellationToken) =>
     {
         var type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
@@ -32,12 +43,17 @@ builder.Services.AddOpenApi(options =>
     });
     options.AddDocumentTransformer((document, context, cancellationToken) =>
     {
-        document.Info.Title = "MoneyTrack API";
+        document.Info.Title = useRelativeServer ? "MoneyTrack API Sandbox" : "MoneyTrack API";
+        if (useRelativeServer)
+        {
+            document.Servers = [new OpenApiServer { Url = "/" }];
+            document.Info.Description = "Create a sandbox session with POST /api/sandbox/session, copy accessToken, and select Authorize. The token expires after 30 minutes. Each session uses independent temporary memory; no real accounts, ledger records or cookies are read or changed. Up to 50 categories and 100 transactions per session.";
+        }
         document.Components ??= new OpenApiComponents();
         document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
         document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
         {
-            Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT"
+            Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = useRelativeServer ? "Sandbox token" : "JWT"
         };
         return Task.CompletedTask;
     });
@@ -46,7 +62,8 @@ builder.Services.AddOpenApi(options =>
         var metadata = context.Description.ActionDescriptor.EndpointMetadata;
         if (context.Description.ActionDescriptor is ControllerActionDescriptor action)
             operation.OperationId = $"{action.ControllerName}_{action.ActionName}";
-        if (metadata.OfType<IAuthorizeData>().Any() && !metadata.OfType<IAllowAnonymous>().Any())
+        var sandboxProtected = useRelativeServer && context.Description.RelativePath != "api/sandbox/session";
+        if (sandboxProtected || (metadata.OfType<IAuthorizeData>().Any() && !metadata.OfType<IAllowAnonymous>().Any()))
         {
             operation.Security = [new OpenApiSecurityRequirement
             {
@@ -55,6 +72,15 @@ builder.Services.AddOpenApi(options =>
             operation.Responses ??= new OpenApiResponses();
             operation.Responses.TryAdd("401", new OpenApiResponse { Description = "Unauthorized" });
             operation.Responses.TryAdd("403", new OpenApiResponse { Description = "Forbidden" });
+        }
+        if (useRelativeServer)
+        {
+            operation.Responses ??= new OpenApiResponses();
+            operation.Responses.TryAdd("429", new OpenApiResponse { Description = "Rate or session capacity limit exceeded" });
+            if (context.Description.RelativePath?.Contains("{id}", StringComparison.Ordinal) == true)
+                operation.Responses.TryAdd("404", new OpenApiResponse { Description = "Resource not found in this sandbox" });
+            if (sandboxProtected && context.Description.HttpMethod is "POST" or "PUT" or "DELETE")
+                operation.Responses.TryAdd("409", new OpenApiResponse { Description = "Sandbox resource conflict or capacity limit" });
         }
         if (context.Description.HttpMethod == "POST" &&
             context.Description.RelativePath?.StartsWith("api/auth/") == true)
@@ -69,7 +95,7 @@ builder.Services.AddOpenApi(options =>
         }
         return Task.CompletedTask;
     });
-});
+}
 builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.AddDbContext<MoneyTrackDbContext>(options =>
@@ -161,6 +187,12 @@ app.MapHealthChecks("/health");
 app.MapGet("/version", () => Results.Text(app.Configuration["RAILWAY_GIT_COMMIT_SHA"] ?? "local")).ExcludeFromDescription();
 app.MapGet("/api/status", () => Results.Ok(new { service = "MoneyTrack", status = "ready", version = typeof(Program).Assembly.GetName().Version!.ToString(3) }));
 app.MapControllers();
+app.MapOpenApi("/api/openapi/{documentName}.json");
+app.UseSwaggerUI(options =>
+{
+    options.RoutePrefix = "api/swagger";
+    options.SwaggerEndpoint("/api/openapi/public.json", "MoneyTrack API v1");
+});
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

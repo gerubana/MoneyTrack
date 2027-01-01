@@ -22,7 +22,7 @@ public static class PublicApiProtection
                     if (!context.Request.Path.StartsWithSegments("/api")) return RateLimitPartition.GetNoLimiter("health");
                     var ip = context.Items["MoneyTrack.ClientIp"] as string ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
                     var path = context.Request.Path.Value?.TrimEnd('/').ToLowerInvariant();
-                    var sensitive = HttpMethods.IsPost(context.Request.Method) && (path is "/api/auth/session" or "/api/auth/guest" or "/api/auth/register" or "/api/auth/login" or "/api/ledger-data/import");
+                    var sensitive = HttpMethods.IsPost(context.Request.Method) && (path is "/api/auth/session" or "/api/auth/guest" or "/api/auth/register" or "/api/auth/login" or "/api/ledger-data/import" or "/api/sandbox/session");
                     return RateLimitPartition.GetFixedWindowLimiter(ip + (sensitive ? ":sensitive" : ":api"), _ => Window(sensitive ? 10 : 120, TimeSpan.FromMinutes(1)));
                 }));
         });

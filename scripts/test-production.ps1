@@ -29,9 +29,20 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Production build failed' }
     Check ((Call '/health').StatusCode -eq 200) 'Production DB and API healthy'
     Check ((Call '/api/status').StatusCode -eq 403) 'Direct API access rejected'
-    Check ((Call '/swagger/index.html').StatusCode -eq 404) 'Swagger disabled in Production'
+    Check ((Call '/swagger/index.html').StatusCode -eq 404) 'Unproxied Swagger route disabled in Production'
+    Check ((Call '/api/swagger/index.html').StatusCode -eq 403) 'Direct Swagger access rejected'
+    Check ((Call '/api/openapi/public.json').StatusCode -eq 403) 'Direct OpenAPI access rejected'
     $a = @{'X-MoneyTrack-Origin'=$origin;'X-MoneyTrack-Client-IP'='192.0.2.1';'X-MoneyTrack-CSRF'='1'}
     $b = @{'X-MoneyTrack-Origin'=$origin;'X-MoneyTrack-Client-IP'='192.0.2.2';'X-MoneyTrack-CSRF'='1'}
+    $swagger = Call '/api/swagger/index.html' GET $a
+    Check ($swagger.StatusCode -eq 200 -and $swagger.Content -match 'Swagger UI') 'Public Swagger UI available through trusted proxy'
+    Check ((Call '/api/swagger/swagger-ui-bundle.js' GET $a).StatusCode -eq 200) 'Swagger assets available through trusted proxy'
+    $openApi = Call '/api/openapi/public.json' GET $a
+    $document = $openApi.Content | ConvertFrom-Json -AsHashtable
+    Check ($openApi.StatusCode -eq 200 -and $document.servers[0].url -eq '/' -and $document.paths['/api/sandbox/transactions'].post.security[0].Contains('Bearer')) 'OpenAPI advertises same-origin authenticated sandbox requests'
+    Check (@($document.paths.Keys | Where-Object { $_ -notlike '/api/sandbox/*' }).Count -eq 0) 'Public documentation includes sandbox endpoints only'
+    Check ((Call '/api/sandbox/categories' GET $a).StatusCode -eq 401) 'Sandbox requires its own token'
+    Check ((Call '/api/categories' GET $a).StatusCode -eq 401) 'Swagger exposure preserves API authentication'
     $aGuest = Call '/api/auth/session' POST $a
     $bGuest = Call '/api/auth/guest' POST $b
     Check ($aGuest.StatusCode -eq 200 -and $bGuest.StatusCode -eq 200) 'Independent demo guests created'
@@ -40,6 +51,27 @@ try {
     Check ($null -ne $initial -and $initial.categories.Count -eq 15 -and $initial.page.items.Count -eq 0 -and $initial.summary.balance -eq 0) 'New guest response confirms committed categories and empty transaction history'
     $a.Authorization = 'Bearer ' + ($aGuest.Content | ConvertFrom-Json).accessToken
     $b.Authorization = 'Bearer ' + ($bGuest.Content | ConvertFrom-Json).accessToken
+    Check ((Call '/api/sandbox/categories' GET $a).StatusCode -eq 401) 'Live account token cannot access sandbox'
+    $sandboxHeaders = @{'X-MoneyTrack-Origin'=$origin;'X-MoneyTrack-Client-IP'='192.0.2.4';'Cookie'='moneytrack_guest=unrelated'}
+    $sandboxA = Call '/api/sandbox/session' POST $sandboxHeaders
+    $sandboxB = Call '/api/sandbox/session' POST $sandboxHeaders
+    Check ($sandboxA.StatusCode -eq 200 -and $sandboxB.StatusCode -eq 200 -and !$sandboxA.Headers.ContainsKey('Set-Cookie')) 'Sandbox sessions issue no application cookies'
+    $sandboxHeaders.Authorization = 'Bearer ' + ($sandboxA.Content | ConvertFrom-Json).accessToken
+    $sandboxOther = $sandboxHeaders.Clone()
+    $sandboxOther.Authorization = 'Bearer ' + ($sandboxB.Content | ConvertFrom-Json).accessToken
+    Check ((Call '/api/categories' GET $sandboxHeaders).StatusCode -eq 401) 'Sandbox token cannot access live API'
+    $sandboxCategory = Call '/api/sandbox/categories' POST $sandboxHeaders @{name='Sandbox food';type='Expense';icon='restaurant'}
+    Check ($sandboxCategory.StatusCode -eq 201) 'Sandbox category create'
+    $sandboxCategoryId = ($sandboxCategory.Content | ConvertFrom-Json).id
+    $sandboxRow = Call '/api/sandbox/transactions' POST $sandboxHeaders @{categoryId=$sandboxCategoryId;amount=10;date='2027-01-01'}
+    Check ($sandboxRow.StatusCode -eq 201) 'Sandbox transaction create'
+    $sandboxRowId = ($sandboxRow.Content | ConvertFrom-Json).id
+    Check ((Call "/api/sandbox/transactions/$sandboxRowId" GET $sandboxOther).StatusCode -eq 404) 'Sandbox sessions cannot access each other'
+    Check ((Call "/api/sandbox/transactions/$sandboxRowId" PUT $sandboxHeaders @{categoryId=$sandboxCategoryId;amount=30;date='2027-01-01'}).StatusCode -eq 200) 'Sandbox transaction update'
+    Check (((Call '/api/sandbox/transactions/summary' GET $sandboxHeaders).Content | ConvertFrom-Json).expense -eq 30) 'Sandbox summary reflects sandbox data'
+    Check ((Call "/api/sandbox/categories/$sandboxCategoryId" DELETE $sandboxHeaders).StatusCode -eq 409) 'Sandbox preserves category reference constraints'
+    Check ((Call "/api/sandbox/transactions/$sandboxRowId" DELETE $sandboxHeaders).StatusCode -eq 204) 'Sandbox transaction delete'
+    Check ((Call "/api/sandbox/categories/$sandboxCategoryId" DELETE $sandboxHeaders).StatusCode -eq 204) 'Sandbox category delete'
     $aRows = (Call '/api/transactions' GET $a).Content | ConvertFrom-Json
     $bRows = (Call '/api/transactions' GET $b).Content | ConvertFrom-Json
     Check ($aRows.Count -eq 0 -and $bRows.Count -eq 0) 'New visitors start with empty ledgers'
