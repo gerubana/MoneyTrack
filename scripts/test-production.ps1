@@ -37,7 +37,7 @@ try {
     Check ($aGuest.StatusCode -eq 200 -and $bGuest.StatusCode -eq 200) 'Independent demo guests created'
     Check (($aGuest.Headers['Set-Cookie'] -join ';') -match '(?i)secure' -and ($aGuest.Headers['Set-Cookie'] -join ';') -match '(?i)httponly') 'Secure HttpOnly guest cookie'
     $initial = ($aGuest.Content | ConvertFrom-Json).initialLedger
-    Check ($null -ne $initial -and $initial.categories.Count -eq 0 -and $initial.page.items.Count -eq 0 -and $initial.summary.balance -eq 0) 'New guest response confirms committed empty ledger'
+    Check ($null -ne $initial -and $initial.categories.Count -eq 15 -and $initial.page.items.Count -eq 0 -and $initial.summary.balance -eq 0) 'New guest response confirms committed categories and empty transaction history'
     $a.Authorization = 'Bearer ' + ($aGuest.Content | ConvertFrom-Json).accessToken
     $b.Authorization = 'Bearer ' + ($bGuest.Content | ConvertFrom-Json).accessToken
     $aRows = (Call '/api/transactions' GET $a).Content | ConvertFrom-Json
@@ -49,7 +49,7 @@ try {
     $bRow = (Call '/api/transactions' POST $b @{categoryId=$bCategory.id;amount=20;date='2026-12-27'}).Content | ConvertFrom-Json
     Check ((Call "/api/transactions/$($bRow.id)" GET $a).StatusCode -eq 404) 'Guests cannot access each other'
     $dashboard = (Call '/api/transactions/dashboard' GET $a).Content | ConvertFrom-Json
-    Check ($dashboard.page.items.Count -eq 1 -and $dashboard.page.items[0].id -eq $aRow.id -and $dashboard.summary.expense -eq 10 -and $dashboard.categories.Count -eq 1) 'Dashboard returns only owned categories, page and summary'
+    Check ($dashboard.page.items.Count -eq 1 -and $dashboard.page.items[0].id -eq $aRow.id -and $dashboard.summary.expense -eq 10 -and $dashboard.categories.Count -eq 16) 'Dashboard returns only owned categories, page and summary'
     Check ((Call "/api/transactions/$($aRow.id)" DELETE $a).StatusCode -eq 204) 'Visitor can delete their own transaction'
     Check ((Call '/api/demo/reset' POST $a).StatusCode -eq 404) 'Removed reset endpoint is unavailable'
     $memberHeaders = @{'X-MoneyTrack-Origin'=$origin;'X-MoneyTrack-Client-IP'='192.0.2.3';'X-MoneyTrack-CSRF'='1'}

@@ -8,6 +8,7 @@ using MoneyTrack.Api.Auth;
 using MoneyTrack.Api.Contracts;
 using MoneyTrack.Api.Data;
 using MoneyTrack.Api.Models;
+using MoneyTrack.Api.Localization;
 using MySql.Data.MySqlClient;
 
 namespace MoneyTrack.Api.Controllers;
@@ -58,13 +59,17 @@ public sealed class AuthController(
         if (!result.Succeeded)
             return IdentityError(result);
 
+        var categories = DefaultCategories.Create(visitor.Id, UiLanguages.Resolve(null, Request.Headers.AcceptLanguage));
+        db.Categories.AddRange(categories);
         var session = await tokens.CreateAsync(visitor, cancellationToken, []);
         await transaction.CommitAsync(cancellationToken);
         WriteCookie(session.Refresh, session.RefreshExpiry, TokenService.GuestCookieName);
         // This account has just been committed and has never been issued a token.
         return session.Access with
         {
-            InitialLedger = new LedgerDashboard([], new TransactionPage([], false), new SummaryResponse(0m, 0m, 0m))
+            InitialLedger = new LedgerDashboard(categories.OrderBy(category => category.Type).ThenBy(category => category.Name)
+                .Select(category => new CategoryResponse(category.Id, category.Name, category.Type, category.Icon)).ToList(),
+                new TransactionPage([], false), new SummaryResponse(0m, 0m, 0m))
         };
     }
 
@@ -90,7 +95,11 @@ public sealed class AuthController(
             if (!result.Succeeded)
                 return IdentityError(result);
 
-            await TransferGuestAsync(user, cancellationToken);
+            if (!await TransferGuestAsync(user, cancellationToken))
+            {
+                db.Categories.AddRange(DefaultCategories.Create(user.Id, UiLanguages.Resolve(null, Request.Headers.AcceptLanguage)));
+                await db.SaveChangesAsync(cancellationToken);
+            }
             await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is MySqlException { Number: 1062 })
@@ -210,10 +219,10 @@ public sealed class AuthController(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task TransferGuestAsync(ApplicationUser member, CancellationToken cancellationToken)
+    private async Task<bool> TransferGuestAsync(ApplicationUser member, CancellationToken cancellationToken)
     {
         if (!Request.Cookies.TryGetValue(TokenService.GuestCookieName, out var refresh))
-            return;
+            return false;
 
         var hash = TokenService.Hash(refresh);
         var now = DateTime.UtcNow;
@@ -222,12 +231,12 @@ public sealed class AuthController(
                 session.User.IsGuest && session.RevokedAtUtc == null && session.ExpiresAtUtc > now,
                 cancellationToken);
         if (guestSession is null)
-            return;
+            return false;
         var claimed = await db.RefreshSessions.Where(session => session.Id == guestSession.Id &&
                 session.TokenHash == hash && session.RevokedAtUtc == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.RevokedAtUtc, now), cancellationToken);
         if (claimed != 1)
-            return;
+            return false;
 
         var guestId = guestSession.UserId;
         await db.RefreshSessions.Where(session => session.UserId == guestId && session.RevokedAtUtc == null)
@@ -249,6 +258,7 @@ public sealed class AuthController(
         }
         member.Locale ??= guestSession.User.Locale;
         await db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     private bool HasCsrfHeader() => Request.Headers["X-MoneyTrack-CSRF"] == "1";
