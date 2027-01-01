@@ -127,12 +127,15 @@ onMounted(load)
     <q-slide-transition><q-card v-show="filterOpen" flat bordered class="panel filter-panel"><q-card-section class="filter-body">
       <q-form @submit="search" class="filter-form">
         <q-btn class="filter-date" outline color="primary" :icon="matCalendarToday" :label="dateLabel"><q-popup-proxy><div class="q-pa-sm bg-white"><q-date :model-value="dateRange" range mask="YYYY-MM-DD" @update:model-value="setRange"/><div class="row justify-around q-mt-sm"><q-btn v-for="days in [1,7,30,180]" :key="days" dense flat :label="t(days===1?'ledger.today':`ledger.days${days}`)" @click="quick(days)" v-close-popup/></div></div></q-popup-proxy></q-btn>
-        <div class="filter-fields"><div><q-select v-model="filters.type" outlined dense :label="t('ledger.type')" :options="filterTypeOptions" emit-value map-options data-testid="filterType" @update:model-value="filters.categoryId=''"/></div>
-        <button type="button" class="filter-category-field" :disabled="!filters.type" data-testid="filterCategory"
-          aria-haspopup="dialog" :aria-expanded="picker && pickerMode === 'filter'" @click="openPicker('filter')">
-          <span class="filter-category-text"><small>{{t('category.label')}}</small><span>{{filterCategoryLabel}}</span></span>
-          <q-icon :name="matArrowDropDown" size="24px"/>
-        </button></div>
+        <div class="filter-fields">
+          <div>
+            <q-select v-model="filters.type" outlined dense :label="t('ledger.type')" :options="filterTypeOptions" popup-content-class="filter-type-popup" emit-value map-options data-testid="filterType" @update:model-value="filters.categoryId=''"/>
+          </div>
+          <button type="button" class="filter-category-field" :disabled="!filters.type" data-testid="filterCategory"
+            aria-haspopup="dialog" :aria-expanded="picker && pickerMode === 'filter'" @click="openPicker('filter')">
+            <span class="filter-category-text"><small>{{t('category.label')}}</small><span>{{filterCategoryLabel}}</span></span>
+            <q-icon :name="matArrowDropDown" size="24px"/>
+          </button></div>
         <div class="filter-actions"><q-btn round flat :icon="matRestartAlt" :aria-label="t('ledger.clear')" @click="reset"><q-tooltip>{{t('ledger.clear')}}</q-tooltip></q-btn><q-btn round color="primary" :icon="matSearch" :aria-label="t('ledger.query')" type="submit"><q-tooltip>{{t('ledger.query')}}</q-tooltip></q-btn></div>
       </q-form>
     </q-card-section></q-card></q-slide-transition>
@@ -182,3 +185,9 @@ onMounted(load)
   </q-dialog>
   <q-dialog :model-value="!!deleting" :persistent="busy" @update:model-value="value=>{if(!value&&!busy)deleting=null}"><q-card class="dialog"><q-card-section><h2>{{t('ledger.delete')}}</h2><p>{{t('common.confirm')}} {{deleting?.categoryName}}</p><q-banner v-if="formError" class="bg-red-1 text-negative">{{formError}}</q-banner></q-card-section><q-card-actions align="right"><q-btn round flat :icon="matClose" :aria-label="t('common.cancel')" @click="deleting=null"/><q-btn round color="negative" :icon="matDelete" :aria-label="t('common.confirmDelete')" :loading="busy" @click="remove"/></q-card-actions></q-card></q-dialog>
 </template>
+
+<style scoped lang="scss">
+.q-select__dialog.filter-type-popup > .q-field {
+  display: none !important;
+}
+</style>
