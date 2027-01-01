@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { matAdd, matFilterList, matArrowUpward, matClose, matSave, matDelete, matSearch, matRestartAlt, matCalendarToday } from '@quasar/extras/material-icons'
-import { categoriesGetAll, transactionsCreate, transactionsDelete, transactionsPage, transactionsSummary, transactionsUpdate } from '../api/generated/sdk.gen'
+import { transactionsDashboard, transactionsCreate, transactionsDelete, transactionsPage, transactionsUpdate } from '../api/generated/sdk.gen'
 import type { CategoryResponse, SummaryResponse, TransactionResponse, TransactionsPageData, TransactionType } from '../api/generated/types.gen'
 import { categoryIcon } from '../categoryIcons'
 import { errorMessage } from '../api/errors'
 import { useLocaleStore } from '../stores/locale'
+import { useAuthStore } from '../stores/auth'
 const locale = useLocaleStore()
+const auth = useAuthStore()
 const t = locale.t
 const categories = ref<CategoryResponse[]>([])
 const rows = ref<TransactionResponse[]>([])
@@ -49,9 +51,9 @@ function scroll() { scrollTop.value = scrollArea.value?.scrollTop ?? 0; if (scro
 async function load() {
   const id = ++sequence; generation.value = id; error.value = ''; loading.value = true; hasMore.value = false; rows.value = []; categories.value = []; summary.value = null; scrollArea.value?.scrollTo(0, 0)
   try {
-    const [a, b, c] = await Promise.all([categoriesGetAll({ throwOnError: true }), transactionsPage({ query: { ...query(), size: pageSize, offset: 0 }, throwOnError: true }), transactionsSummary({ query: query(), throwOnError: true })])
+    const data = auth.takeInitialLedger() ?? (await transactionsDashboard({ query: { ...query(), size: pageSize }, throwOnError: true })).data
     if (id !== sequence) return
-    categories.value = a.data; rows.value = b.data.items; hasMore.value = b.data.hasMore; summary.value = c.data
+    categories.value = data.categories; rows.value = data.page.items; hasMore.value = data.page.hasMore; summary.value = data.summary
   } catch (e) { if (id === sequence) error.value = errorMessage(e) }
   finally { if (id === sequence) loading.value = false }
 }

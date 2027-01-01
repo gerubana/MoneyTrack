@@ -36,7 +36,7 @@ router.beforeEach(async to => {
       if (!loggedIn && router.currentRoute.value.meta.requiresAuth) void router.replace({ name: 'login' })
     })
   }
-  if (!await connection.initialize(() => auth.initialize())) return false
+  if (!await connection.initialize(() => auth.initialize(to.name === 'ledger'))) return false
   if (to.meta.requiresAuth && !auth.authenticated) {
     try { await auth.ensureGuest() } catch {
       if (connection.state === 'error') return false

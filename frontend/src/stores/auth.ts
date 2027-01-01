@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { authGuest, authLogin, authLogout, authMe, authRefresh, authRegister } from '../api/generated/sdk.gen'
-import type { UserResponse } from '../api/generated/types.gen'
+import { authGuest, authLogin, authLogout, authRefresh, authRegister, authSession, transactionsDashboard } from '../api/generated/sdk.gen'
+import type { UserResponse, LedgerDashboard, TokenResponse } from '../api/generated/types.gen'
 import { authClient, csrfHeaders, installAuthInterceptor } from '../api/http'
 import { useLocaleStore } from './locale'
 import axios from 'axios'
@@ -13,6 +13,7 @@ export const useAuthStore = defineStore('auth', () => {
   const authenticated = computed(() => !!accessToken.value && !!user.value)
   const isGuest = computed(() => !!user.value?.isGuest)
   const locale = useLocaleStore()
+  let initialLedger: LedgerDashboard | null = null
   let session = 0
   let refreshPromise: Promise<string | null> | null = null
   let guestPromise: Promise<void> | null = null
@@ -21,6 +22,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clear() {
     session++
+    initialLedger = null
     accessToken.value = null
     user.value = null
   }
@@ -34,6 +36,7 @@ export const useAuthStore = defineStore('auth', () => {
         const result = await authRefresh({ client: authClient, headers: csrfHeaders, throwOnError: true })
         if (currentSession !== session || signingOut) return null
         accessToken.value = result.data.accessToken
+        user.value = result.data.user
         return accessToken.value
       } catch (error) {
         if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error
@@ -48,12 +51,21 @@ export const useAuthStore = defineStore('auth', () => {
 
   installAuthInterceptor(() => accessToken.value, () => session, refresh, clear)
 
-  async function loadUser() {
+  async function acceptSession(data: TokenResponse, preloadLedger = false) {
+    accessToken.value = data.accessToken
+    user.value = data.user
     const currentSession = session
-    const [result] = await Promise.all([authMe({ throwOnError: true }), locale.load()])
-    if (session !== currentSession) return
-    user.value = result.data
-    if (result.data.locale && result.data.locale !== locale.locale) await locale.load(result.data.locale)
+    const [dashboard] = await Promise.all([
+      preloadLedger ? transactionsDashboard({ query: { size: 20 }, throwOnError: true }) : Promise.resolve(null),
+      locale.load(data.user.locale)
+    ])
+    if (currentSession === session && dashboard) initialLedger = dashboard.data
+  }
+
+  function takeInitialLedger() {
+    const value = initialLedger
+    initialLedger = null
+    return value
   }
 
   function ensureGuest(): Promise<void> {
@@ -63,19 +75,18 @@ export const useAuthStore = defineStore('auth', () => {
       await refreshPromise
       const result = await authGuest({ client: authClient, headers: csrfHeaders, throwOnError: true })
       clear()
-      accessToken.value = result.data.accessToken
-      await loadUser()
+      await acceptSession(result.data)
     })().finally(() => { guestPromise = null })
     return guestPromise
   }
 
-  function initialize() {
+  function initialize(preloadLedger = false) {
     if (initialized.value) return Promise.resolve()
     if (initializePromise) return initializePromise
     initializePromise = (async () => {
       try {
-        if (await refresh()) await loadUser()
-        else await ensureGuest()
+        const result = await authSession({ client: authClient, headers: csrfHeaders, throwOnError: true })
+        await acceptSession(result.data, preloadLedger)
         initialized.value = true
       } finally {
         initializePromise = null
@@ -93,9 +104,8 @@ export const useAuthStore = defineStore('auth', () => {
     await guestPromise
     const result = await authLogin({ client: authClient, headers: csrfHeaders, body: { email, password }, throwOnError: true })
     clear()
-    accessToken.value = result.data.accessToken
     try {
-      await loadUser()
+      await acceptSession(result.data)
     } catch (e) {
       try { await authLogout({ client: authClient, headers: csrfHeaders, throwOnError: true }) } catch { /* preserve the login error */ }
       clear()
@@ -115,5 +125,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { accessToken, user, authenticated, isGuest, initialized, initialize, ensureGuest, register, login, logout }
+  return { accessToken, user, authenticated, isGuest, initialized, initialize, takeInitialLedger, ensureGuest, register, login, logout }
 })

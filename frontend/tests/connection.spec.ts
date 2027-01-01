@@ -40,10 +40,10 @@ test('unavailable backend shows an English error, bounded retries and reconnects
   }
 })
 
-test('failed refresh does not create a guest or render an empty ledger', async ({ page }) => {
+test('failed session initialization does not create a guest or render an empty ledger', async ({ page }) => {
   let guestRequests = 0
   page.on('request', request => { if (request.url().endsWith('/api/auth/guest')) guestRequests++ })
-  await page.route('**/api/auth/refresh', route => route.abort('failed'))
+  await page.route('**/api/auth/session', route => route.abort('failed'))
   await page.goto('/ledger')
   await expect(page.getByText('無法連線至伺服器')).toBeVisible()
   expect(guestRequests).toBe(0)
@@ -53,7 +53,7 @@ test('failed refresh does not create a guest or render an empty ledger', async (
 test('a connection failure during ledger reload removes every metric and record', async ({ page }) => {
   await page.goto('/ledger')
   await expect(page.getByTestId('balance')).toHaveText('0.00')
-  await page.route('**/api/transactions/summary**', route => route.fulfill({ status: 502 }))
+  await page.route('**/api/transactions/dashboard**', route => route.fulfill({ status: 502 }))
   await page.getByRole('button', { name: '查詢條件', exact: true }).click()
   await page.getByRole('button', { name: '查詢', exact: true }).click()
   await expect(page.getByTestId('connection-error')).toBeVisible()
@@ -62,7 +62,18 @@ test('a connection failure during ledger reload removes every metric and record'
   await expect(page.getByTestId('expense')).toHaveCount(0)
   await expect(page.getByTestId('transaction-row')).toHaveCount(0)
   await expect(page.getByText('目前沒有符合條件的記帳紀錄。')).toHaveCount(0)
-  await page.unroute('**/api/transactions/summary**')
+  await page.unroute('**/api/transactions/dashboard**')
   await page.getByRole('button', { name: '重新連線' }).click()
   await expect(page.getByTestId('balance')).toHaveText('0.00')
+})
+
+test('account actions have visible icon labels and no reset action on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/account')
+  for (const name of ['登入', '註冊', '匯出 CSV', '匯入 CSV']) {
+    const button = page.getByRole(name === '登入' || name === '註冊' ? 'link' : 'button', { name, exact: true })
+    await expect(button).toBeVisible()
+    await expect(button).toContainText(name)
+  }
+  await expect(page.getByRole('button', { name: '清空訪客帳本' })).toHaveCount(0)
 })

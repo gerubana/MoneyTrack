@@ -31,6 +31,12 @@ export type LedgerCsvResponse = {
     csv: string;
 };
 
+export type LedgerDashboard = {
+    categories: Array<CategoryResponse>;
+    page: TransactionPage;
+    summary: SummaryResponse;
+};
+
 export type LedgerImportRequest = {
     csv: string;
 };
@@ -70,6 +76,7 @@ export type SummaryResponse = {
 export type TokenResponse = {
     accessToken: string;
     expiresAtUtc: string;
+    user: UserResponse;
 };
 
 export type TransactionPage = {
@@ -120,6 +127,28 @@ export type GetApiStatusResponses = {
      */
     200: unknown;
 };
+
+export type AuthSessionData = {
+    body?: never;
+    headers: {
+        /**
+         * Required value: 1
+         */
+        'X-MoneyTrack-CSRF': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/auth/session';
+};
+
+export type AuthSessionResponses = {
+    /**
+     * OK
+     */
+    200: TokenResponse;
+};
+
+export type AuthSessionResponse = AuthSessionResponses[keyof AuthSessionResponses];
 
 export type AuthGuestData = {
     body?: never;
@@ -457,33 +486,6 @@ export type CategoriesUpdateResponses = {
 
 export type CategoriesUpdateResponse = CategoriesUpdateResponses[keyof CategoriesUpdateResponses];
 
-export type DemoResetData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/demo/reset';
-};
-
-export type DemoResetErrors = {
-    /**
-     * Unauthorized
-     */
-    401: unknown;
-    /**
-     * Forbidden
-     */
-    403: unknown;
-};
-
-export type DemoResetResponses = {
-    /**
-     * No Content
-     */
-    204: void;
-};
-
-export type DemoResetResponse = DemoResetResponses[keyof DemoResetResponses];
-
 export type LedgerDataExportData = {
     body?: never;
     path?: never;
@@ -673,6 +675,39 @@ export type TransactionsPageResponses = {
 };
 
 export type TransactionsPageResponse = TransactionsPageResponses[keyof TransactionsPageResponses];
+
+export type TransactionsDashboardData = {
+    body?: never;
+    path?: never;
+    query?: {
+        From?: string;
+        To?: string;
+        CategoryId?: number | string;
+        Type?: TransactionType;
+        size?: number | string;
+    };
+    url: '/api/transactions/dashboard';
+};
+
+export type TransactionsDashboardErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+};
+
+export type TransactionsDashboardResponses = {
+    /**
+     * OK
+     */
+    200: LedgerDashboard;
+};
+
+export type TransactionsDashboardResponse = TransactionsDashboardResponses[keyof TransactionsDashboardResponses];
 
 export type TransactionsDeleteData = {
     body?: never;

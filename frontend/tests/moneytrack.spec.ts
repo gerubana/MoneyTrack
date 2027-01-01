@@ -99,7 +99,7 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
   await expect(page.getByTestId('balance')).toHaveText('850.00')
   await page.setViewportSize({width:1280,height:900})
 
-  // Inject one 401 per ledger request. Real refresh endpoint must rotate one cookie
+  // Inject a 401 on the combined ledger request. Real refresh endpoint must rotate one cookie
   // and all rejected requests retry via the generated Axios interceptor.
   let refreshes=0
   const failed=new Set<string>()
@@ -111,7 +111,7 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
   })
   await page.getByRole('button',{name:'查詢條件',exact:true}).click()
   await page.getByRole('button',{name:'查詢',exact:true}).click()
-  await expect.poll(()=>failed.size).toBe(2)
+  await expect.poll(()=>failed.size).toBe(1)
   await expect(page.getByText('收入測試')).toBeVisible()
   await expect(page.getByTestId('balance')).toHaveText('850.00')
   expect(refreshes).toBe(1)
