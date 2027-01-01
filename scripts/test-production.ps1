@@ -36,6 +36,8 @@ try {
     $bGuest = Call '/api/auth/guest' POST $b
     Check ($aGuest.StatusCode -eq 200 -and $bGuest.StatusCode -eq 200) 'Independent demo guests created'
     Check (($aGuest.Headers['Set-Cookie'] -join ';') -match '(?i)secure' -and ($aGuest.Headers['Set-Cookie'] -join ';') -match '(?i)httponly') 'Secure HttpOnly guest cookie'
+    $initial = ($aGuest.Content | ConvertFrom-Json).initialLedger
+    Check ($null -ne $initial -and $initial.categories.Count -eq 0 -and $initial.page.items.Count -eq 0 -and $initial.summary.balance -eq 0) 'New guest response confirms committed empty ledger'
     $a.Authorization = 'Bearer ' + ($aGuest.Content | ConvertFrom-Json).accessToken
     $b.Authorization = 'Bearer ' + ($bGuest.Content | ConvertFrom-Json).accessToken
     $aRows = (Call '/api/transactions' GET $a).Content | ConvertFrom-Json

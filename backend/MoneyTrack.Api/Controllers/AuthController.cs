@@ -61,7 +61,11 @@ public sealed class AuthController(
         var session = await tokens.CreateAsync(visitor, cancellationToken, []);
         await transaction.CommitAsync(cancellationToken);
         WriteCookie(session.Refresh, session.RefreshExpiry, TokenService.GuestCookieName);
-        return session.Access;
+        // This account has just been committed and has never been issued a token.
+        return session.Access with
+        {
+            InitialLedger = new LedgerDashboard([], new TransactionPage([], false), new SummaryResponse(0m, 0m, 0m))
+        };
     }
 
     [HttpPost("register")]
