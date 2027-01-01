@@ -1,5 +1,5 @@
 name: CI
-run-name: ${{ github.event_name == 'workflow_dispatch' && 'CI - Manual release' || format('CI - {0}', github.event_name) }}
+run-name: CI - ${{ github.event_name }}
 
 on:
   push:
@@ -19,26 +19,16 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs:
-      frontend: ${{ steps.plan.outputs.frontend }}
-      backend: ${{ steps.plan.outputs.backend }}
-      frontend_sha: ${{ steps.plan.outputs.frontend_sha }}
-      backend_sha: ${{ steps.plan.outputs.backend_sha }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
       - run: node --test scripts/check-release-version.test.mjs scripts/release-plan.test.mjs
-      - id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MONEYTRACK_REQUIRE_ADVANCE: ${{ github.event_name == 'workflow_dispatch' }}
-        run: node scripts/release-plan.mjs
+      - run: node scripts/check-release-version.mjs
 
   backend-test:
     needs: plan
-    if: needs.plan.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -68,23 +58,14 @@ jobs:
           npm run gen:api
           git diff --exit-code -- src/api/generated
           test -z "$(git status --porcelain -- src/api/generated)"
-      - name: Require frontend version increase for a changed API contract
-        if: needs.plan.outputs.frontend != 'true'
-        env:
-          BASELINE: ${{ needs.plan.outputs.frontend_sha }}
-        run: |
-          git fetch --no-tags origin "$BASELINE"
-          git diff --exit-code "$BASELINE" -- frontend/src/api/generated
       - name: Production and public demo protections
         shell: pwsh
         run: ./scripts/test-production.ps1
       - name: Save API image for frontend tests
-        if: needs.plan.outputs.frontend == 'true'
         run: |
           docker tag "$(docker compose images -q api | head -n1)" "moneytrack-ci-api:$GITHUB_SHA"
           docker save "moneytrack-ci-api:$GITHUB_SHA" | gzip > "$RUNNER_TEMP/moneytrack-api.tar.gz"
       - uses: actions/upload-artifact@v4
-        if: needs.plan.outputs.frontend == 'true'
         with:
           name: api-image
           path: ${{ runner.temp }}/moneytrack-api.tar.gz
@@ -97,14 +78,13 @@ jobs:
 
   frontend-test:
     needs: [plan, backend-test]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.frontend == 'true' && (needs.backend-test.result == 'success' || needs.backend-test.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
       packages: read
     env:
-      CI_API_IMAGE: ${{ needs.plan.outputs.backend == 'true' && format('moneytrack-ci-api:{0}', github.sha) || format('ghcr.io/gerubana/moneytrack-api:{0}', needs.plan.outputs.backend_sha) }}
+      CI_API_IMAGE: moneytrack-ci-api:${{ github.sha }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -115,20 +95,10 @@ jobs:
       - working-directory: frontend
         run: npm ci && npm run build
       - uses: actions/download-artifact@v4
-        if: needs.plan.outputs.backend == 'true'
         with:
           name: api-image
           path: ${{ runner.temp }}
-      - if: needs.plan.outputs.backend == 'true'
-        run: docker load -i "$RUNNER_TEMP/moneytrack-api.tar.gz"
-      - uses: docker/login-action@v3
-        if: needs.plan.outputs.backend != 'true'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - if: needs.plan.outputs.backend != 'true'
-        run: docker pull "$CI_API_IMAGE"
+      - run: docker load -i "$RUNNER_TEMP/moneytrack-api.tar.gz"
       - id: test-config
         run: bash scripts/init-ci-env.sh
       - name: Start API image and build only frontend container

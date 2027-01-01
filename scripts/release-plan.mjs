@@ -18,10 +18,11 @@ export function findReleasedComponents(runs, jobsForRun) {
   return released
 }
 
-export function planComponents(current, previous) {
+export function planComponents(current, previous, selection = 'both') {
+  if (!['both', 'frontend', 'backend'].includes(selection)) throw new Error('Invalid release component selection')
   return {
-    frontend: compareVersions(current.frontend, previous.frontend) > 0,
-    backend: compareVersions(current.backend, previous.backend) > 0,
+    frontend: selection !== 'backend' && compareVersions(current.frontend, previous.frontend) > 0,
+    backend: selection !== 'frontend' && compareVersions(current.backend, previous.backend) > 0,
   }
 }
 
@@ -44,7 +45,8 @@ function run() {
     frontend: versionAt(released.frontend).frontend,
     backend: versionAt(released.backend).backend,
   }
-  const plan = planComponents(current, previous)
+  const selection = process.env.MONEYTRACK_RELEASE_COMPONENT || 'both'
+  const plan = planComponents(current, previous, selection)
   for (const component of ['frontend', 'backend']) {
     console.log(`${component}: ${previous[component]} -> ${current[component]} (${plan[component] ? 'build' : 'skip'})`)
   }
@@ -53,7 +55,7 @@ function run() {
     appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(outputs).map(([key, value]) => `${key}=${value}\n`).join(''))
   }
   if (!plan.frontend && !plan.backend && process.env.MONEYTRACK_REQUIRE_ADVANCE === 'true') {
-    console.error('::error::版本一致或低於上次發布版本，前後端不重新 Build 或部署。')
+    console.error('::error::選擇的元件版本一致或低於上次發布版本，未重新 Build 或部署。')
     process.exitCode = 1
   }
 }

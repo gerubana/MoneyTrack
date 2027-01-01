@@ -20,3 +20,13 @@ test('partial release advances only the successful component', () => {
   }
   assert.deepEqual(findReleasedComponents(runs, id => jobs[id]), { frontend: 'legacy', backend: 'latest' })
 })
+
+test('manual release respects selected components and their versions', () => {
+  const previous = { frontend: '0.1.0', backend: '0.1.0' }
+  assert.deepEqual(planComponents(current, previous, 'frontend'), { frontend: true, backend: false })
+  assert.deepEqual(planComponents(current, previous, 'backend'), { frontend: false, backend: true })
+  assert.deepEqual(planComponents(current, previous, 'both'), { frontend: true, backend: true })
+  assert.deepEqual(planComponents(current, { frontend: '0.1.1', backend: '0.1.0' }, 'frontend'), { frontend: false, backend: false })
+  assert.deepEqual(planComponents(current, { frontend: '0.1.0', backend: '0.1.2' }, 'backend'), { frontend: false, backend: false })
+  assert.throws(() => planComponents(current, previous, 'unknown'), /Invalid release component selection/)
+})
