@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { matAdd, matFilterList, matArrowUpward, matClose, matSave, matDelete, matSearch, matRestartAlt, matCalendarToday } from '@quasar/extras/material-icons'
+import { matAdd, matFilterList, matArrowUpward, matClose, matSave, matDelete, matSearch, matRestartAlt, matCalendarToday, matReceiptLong, matArrowDropDown, matCheck } from '@quasar/extras/material-icons'
 import { transactionsDashboard, transactionsCreate, transactionsDelete, transactionsPage, transactionsUpdate } from '../api/generated/sdk.gen'
 import type { CategoryResponse, SummaryResponse, TransactionResponse, TransactionsPageData, TransactionType } from '../api/generated/types.gen'
-import { categoryIcon } from '../categoryIcons'
+import { categoryIcon, categoryTone } from '../categoryIcons'
 import { errorMessage } from '../api/errors'
 import { useLocaleStore } from '../stores/locale'
 import { useAuthStore } from '../stores/auth'
@@ -14,6 +14,7 @@ const categories = ref<CategoryResponse[]>([])
 const rows = ref<TransactionResponse[]>([])
 const summary = ref<SummaryResponse | null>(null)
 const loading = ref(true), busy = ref(false), dialog = ref(false), filterOpen = ref(false), picker = ref(false)
+const pickerMode = ref<'record' | 'filter'>('record')
 const error = ref(''), formError = ref('')
 const deleting = ref<TransactionResponse | null>(null)
 const editId = ref<number | string | null>(null)
@@ -31,8 +32,27 @@ const currency = computed(() => new Intl.NumberFormat(locale.locale, { minimumFr
 const money = (value: number | string) => currency.value.format(Number(value))
 const typeName = (type: TransactionType) => type === 'Income' ? t('ledger.income') : t('ledger.expense')
 const selected = computed(() => categories.value.find(category => String(category.id) === form.value.categoryId))
-const filterCategoryOptions = computed(() => [{ label: t('ledger.allCategories'), value: '' }, ...categories.value.filter(category => category.type === filters.value.type).map(category => ({ label: `${category.name}（${typeName(category.type)}）`, value: String(category.id), icon: category.icon }))])
+const filterCategoryLabel = computed(() => categories.value.find(category => String(category.id) === filters.value.categoryId)?.name ?? t('ledger.allCategories'))
+const pickerOptions = computed(() => {
+  const options = categories.value
+    .filter(category => pickerMode.value === 'record' || category.type === filters.value.type)
+    .map(category => ({ label: `${category.name}（${typeName(category.type)}）`, value: String(category.id), icon: category.icon }))
+  return pickerMode.value === 'filter'
+    ? [{ label: t('ledger.allCategories'), value: '', icon: 'category' }, ...options]
+    : options
+})
+const pickerValue = computed(() => pickerMode.value === 'filter' ? filters.value.categoryId : form.value.categoryId)
+function openPicker(mode: 'record' | 'filter') {
+  pickerMode.value = mode
+  picker.value = true
+}
+function selectCategory(value: string) {
+  if (pickerMode.value === 'filter') filters.value.categoryId = value
+  else form.value.categoryId = value
+  picker.value = false
+}
 const filterTypeOptions = computed(() => [{ label: t('ledger.all'), value: '' }, { label: t('ledger.income'), value: 'Income' }, { label: t('ledger.expense'), value: 'Expense' }])
+const hasActivity = computed(() => Number(summary.value?.income ?? 0) + Number(summary.value?.expense ?? 0) > 0)
 const incomeShare = computed(() => { const total = Number(summary.value?.income) + Number(summary.value?.expense); return total ? Number(summary.value?.income) / total * 100 : 0 })
 const metrics = computed(() => summary.value ? [
   { key: 'balance', label: t('ledger.balance'), value: summary.value.balance, share: incomeShare.value },
@@ -83,33 +103,46 @@ onMounted(load)
 
 <template>
   <section class="ledger-screen">
-    <header class="row items-center justify-between q-mb-sm"><h1>{{t('nav.ledger')}}</h1></header>
-    <div v-if="summary !== null && !error" class="row q-col-gutter-sm q-mb-sm" aria-label="收支統計">
-      <div v-for="metric in metrics" :key="metric.key" class="col-4"><q-card flat bordered class="metric" :class="metric.key"><q-card-section>
-        <small>{{metric.label}}</small><strong :data-testid="metric.key">{{money(metric.value)}}</strong>
-        <div class="row items-center q-gutter-xs q-mt-xs"><span class="ratio-pie" :style="{'--ratio': `${metric.share}%`, '--pie-a': metric.key==='expense'?'#d98980':'#50b28b', '--pie-b': metric.key==='expense'?'#50b28b':'#d98980'}"/><small>{{Math.round(metric.share)}}%</small></div>
-      </q-card-section></q-card></div>
+    <header class="ledger-heading"><h1>{{t('nav.ledger')}}</h1></header>
+    <div v-if="summary !== null && !error" class="ledger-metrics" aria-label="收支統計">
+      <q-card v-for="metric in metrics" :key="metric.key" flat bordered class="metric" :class="metric.key">
+        <q-card-section class="metric-body">
+          <div class="metric-value">
+            <small class="metric-label">{{metric.label}}</small>
+            <strong :data-testid="metric.key">{{money(metric.value)}}</strong>
+          </div>
+          <div class="metric-chart">
+            <span class="ratio-pie" :class="{ 'is-empty': !hasActivity }"
+              :style="{'--ratio': `${metric.share}%`}" aria-hidden="true"/>
+            <small class="metric-percent">{{Math.round(metric.share)}}%</small>
+          </div>
+        </q-card-section>
+      </q-card>
     </div>
     <q-banner v-if="error" class="bg-red-1 text-negative" role="alert">{{error}}<template #action><q-btn flat round :icon="matRestartAlt" :aria-label="t('connection.retry')" @click="load"/></template></q-banner>
-    <div class="row items-center justify-between q-mb-sm"><h2>{{t('ledger.records')}}<template v-if="!loading && !error"> · {{rows.length}}</template></h2><div class="row q-gutter-sm">
+    <div class="records-heading"><h2>{{t('ledger.records')}}<template v-if="!loading && !error"> · {{rows.length}}</template></h2><div class="records-actions">
       <q-btn round :color="filterOpen?'primary':'grey-7'" :flat="!filterOpen" :icon="matFilterList" :aria-label="t('ledger.filter')" :aria-expanded="filterOpen" @click="filterOpen=!filterOpen"><q-tooltip>{{t('ledger.filter')}}</q-tooltip></q-btn>
       <q-btn round unelevated color="primary" :icon="matAdd" :aria-label="t('ledger.add')" :disable="loading || !categories.length" @click="open()"><q-tooltip>{{t('ledger.add')}}</q-tooltip></q-btn>
     </div></div>
-    <q-slide-transition><q-card v-show="filterOpen" flat bordered class="panel q-mb-sm"><q-card-section>
-      <q-form @submit="search" class="q-gutter-sm">
-        <q-btn outline color="primary" :icon="matCalendarToday" :label="dateLabel"><q-popup-proxy><div class="q-pa-sm bg-white"><q-date :model-value="dateRange" range mask="YYYY-MM-DD" @update:model-value="setRange"/><div class="row justify-around q-mt-sm"><q-btn v-for="days in [1,7,30,180]" :key="days" dense flat :label="t(days===1?'ledger.today':`ledger.days${days}`)" @click="quick(days)" v-close-popup/></div></div></q-popup-proxy></q-btn>
-        <div class="row q-col-gutter-sm"><div class="col-6"><q-select v-model="filters.type" outlined dense :label="t('ledger.type')" :options="filterTypeOptions" emit-value map-options data-testid="filterType" @update:model-value="filters.categoryId=''"/></div>
-        <div class="col-6"><q-select v-model="filters.categoryId" outlined dense :label="t('category.label')" :options="filterCategoryOptions" behavior="dialog" :disable="!filters.type" emit-value map-options data-testid="filterCategory"><template #option="scope"><q-item v-bind="scope.itemProps"><q-item-section avatar><q-icon :name="categoryIcon(scope.opt.icon ?? 'category')"/></q-item-section><q-item-section>{{scope.opt.label}}</q-item-section></q-item></template></q-select></div></div>
-        <div class="row justify-end q-gutter-sm"><q-btn round flat :icon="matRestartAlt" :aria-label="t('ledger.clear')" @click="reset"><q-tooltip>{{t('ledger.clear')}}</q-tooltip></q-btn><q-btn round color="primary" :icon="matSearch" :aria-label="t('ledger.query')" type="submit"><q-tooltip>{{t('ledger.query')}}</q-tooltip></q-btn></div>
+    <q-slide-transition><q-card v-show="filterOpen" flat bordered class="panel filter-panel"><q-card-section class="filter-body">
+      <q-form @submit="search" class="filter-form">
+        <q-btn class="filter-date" outline color="primary" :icon="matCalendarToday" :label="dateLabel"><q-popup-proxy><div class="q-pa-sm bg-white"><q-date :model-value="dateRange" range mask="YYYY-MM-DD" @update:model-value="setRange"/><div class="row justify-around q-mt-sm"><q-btn v-for="days in [1,7,30,180]" :key="days" dense flat :label="t(days===1?'ledger.today':`ledger.days${days}`)" @click="quick(days)" v-close-popup/></div></div></q-popup-proxy></q-btn>
+        <div class="filter-fields"><div><q-select v-model="filters.type" outlined dense :label="t('ledger.type')" :options="filterTypeOptions" emit-value map-options data-testid="filterType" @update:model-value="filters.categoryId=''"/></div>
+        <button type="button" class="filter-category-field" :disabled="!filters.type" data-testid="filterCategory"
+          aria-haspopup="dialog" :aria-expanded="picker && pickerMode === 'filter'" @click="openPicker('filter')">
+          <span class="filter-category-text"><small>{{t('category.label')}}</small><span>{{filterCategoryLabel}}</span></span>
+          <q-icon :name="matArrowDropDown" size="24px"/>
+        </button></div>
+        <div class="filter-actions"><q-btn round flat :icon="matRestartAlt" :aria-label="t('ledger.clear')" @click="reset"><q-tooltip>{{t('ledger.clear')}}</q-tooltip></q-btn><q-btn round color="primary" :icon="matSearch" :aria-label="t('ledger.query')" type="submit"><q-tooltip>{{t('ledger.query')}}</q-tooltip></q-btn></div>
       </q-form>
     </q-card-section></q-card></q-slide-transition>
     <div class="records-wrap"><div ref="scrollArea" class="records-scroll" data-testid="records-scroll" @scroll="scroll">
       <div v-if="loading" class="text-center q-pa-md" role="status"><q-spinner/> {{t('common.loading')}}</div>
-      <div v-else-if="!error && !rows.length" class="text-center muted q-pa-md"><p>{{t('ledger.empty')}}</p><q-btn v-if="!categories.length" :icon="matAdd" :aria-label="t('category.create')" :to="{name:'categories'}" round flat color="primary"><q-tooltip>{{t('category.create')}}</q-tooltip></q-btn></div>
+      <div v-else-if="!error && !rows.length" class="ledger-empty"><div class="empty-symbol"><q-icon :name="matReceiptLong" size="30px"/></div><p>{{t('ledger.empty')}}</p><q-btn v-if="!categories.length" :icon="matAdd" :aria-label="t('category.create')" :to="{name:'categories'}" round flat color="primary"><q-tooltip>{{t('category.create')}}</q-tooltip></q-btn></div>
       <q-infinite-scroll v-else-if="!error" :key="generation" :scroll-target="scrollArea || undefined" :disable="!hasMore" :offset="120" @load="more">
-        <div v-for="group in groups" :key="group.date"><div class="date-group">{{group.date}}</div><q-list separator>
+        <div v-for="group in groups" :key="group.date"><div class="date-group"><span>{{group.date}}</span></div><q-list separator>
           <q-item v-for="row in group.rows" :key="row.id" clickable dense class="ledger-record" data-testid="transaction-row" @click="open(row)">
-            <q-item-section avatar><q-icon :name="categoryIcon(row.categoryIcon)" size="24px"/></q-item-section>
+            <q-item-section avatar><span class="category-symbol" :class="categoryTone(row.categoryIcon)"><q-icon :name="categoryIcon(row.categoryIcon)" size="22px"/></span></q-item-section>
             <q-item-section><q-item-label lines="1">{{row.categoryName}}</q-item-label><q-item-label v-if="row.note" caption lines="1">{{row.note}}</q-item-label></q-item-section>
             <q-item-section side :class="row.type==='Income'?'income':'expense'"><strong>{{row.type==='Income'?'+':'−'}}{{money(row.amount)}}</strong></q-item-section>
           </q-item>
@@ -119,12 +152,33 @@ onMounted(load)
   </section>
   <q-dialog v-model="dialog" :persistent="busy"><q-card class="dialog"><q-card-section><h2>{{editId===null?t('ledger.add'):t('ledger.edit')}}</h2></q-card-section><q-card-section>
     <q-form class="q-gutter-y-md" @submit="save"><q-banner v-if="formError" class="bg-red-1 text-negative" role="alert">{{formError}}</q-banner>
-      <q-btn outline class="full-width" :icon="categoryIcon(selected?.icon ?? 'category')" :label="selected?.name ?? t('category.label')" data-testid="categoryId" @click="picker=true"/>
+      <q-btn outline class="full-width" :icon="categoryIcon(selected?.icon ?? 'category')" :label="selected?.name ?? t('category.label')" data-testid="categoryId" @click="openPicker('record')"/>
       <q-input v-model="form.amount" outlined :label="t('ledger.amount')" name="amount" type="number" min="0.01" max="999999999999.99" step="0.01" :rules="[v=>Number(v)>=0.01||t('common.amountRequired')]"/>
       <div class="row q-col-gutter-sm"><q-input class="col-7" v-model="form.date" outlined :label="t('ledger.date')" name="date" type="date" stack-label :rules="[v=>!!v||t('common.dateRequired')]"/><q-input class="col-5" v-model="form.time" outlined :label="t('ledger.time')" type="time" stack-label/></div>
       <q-input v-model="form.note" outlined :label="t('ledger.note')" name="note" type="textarea" maxlength="500"/>
       <div class="row justify-end q-gutter-sm"><q-btn v-if="editId!==null" round flat color="negative" :icon="matDelete" :aria-label="t('common.delete')" @click="askDelete"/><q-btn round flat :icon="matClose" :aria-label="t('common.cancel')" @click="dialog=false"/><q-btn round color="primary" type="submit" :icon="matSave" :aria-label="t('common.save')" :disable="!selected" :loading="busy"/></div>
     </q-form></q-card-section></q-card></q-dialog>
-  <q-dialog v-model="picker"><q-card class="dialog"><q-card-section><h2>{{t('category.label')}}</h2></q-card-section><q-list separator><q-item v-for="category in categories" :key="category.id" clickable role="option" :aria-label="`${category.name}（${typeName(category.type)}）`" @click="form.categoryId=String(category.id);picker=false"><q-item-section avatar><q-icon :name="categoryIcon(category.icon)"/></q-item-section><q-item-section>{{category.name}}（{{typeName(category.type)}}）</q-item-section></q-item></q-list></q-card></q-dialog>
+  <q-dialog v-model="picker">
+    <q-card class="dialog category-picker" data-testid="category-picker">
+      <q-card-section class="category-picker-heading">
+        <h2>{{t('category.label')}}</h2>
+        <q-btn round flat dense :icon="matClose" :aria-label="t('common.cancel')" @click="picker=false"/>
+      </q-card-section>
+      <q-separator/>
+      <q-card-section class="category-picker-body">
+        <q-list class="category-picker-list" role="listbox" :aria-label="t('category.label')">
+          <q-item v-for="option in pickerOptions" :key="option.value" clickable role="option"
+            :aria-label="option.label" :aria-selected="option.value === pickerValue"
+            :class="{ 'category-picker-selected': option.value === pickerValue }" @click="selectCategory(option.value)">
+            <q-item-section avatar>
+              <span class="category-symbol" :class="categoryTone(option.icon)"><q-icon :name="categoryIcon(option.icon)" size="22px"/></span>
+            </q-item-section>
+            <q-item-section>{{option.label}}</q-item-section>
+            <q-item-section side v-if="option.value === pickerValue"><q-icon :name="matCheck" color="primary" size="20px"/></q-item-section>
+          </q-item>
+        </q-list>
+      </q-card-section>
+    </q-card>
+  </q-dialog>
   <q-dialog :model-value="!!deleting" :persistent="busy" @update:model-value="value=>{if(!value&&!busy)deleting=null}"><q-card class="dialog"><q-card-section><h2>{{t('ledger.delete')}}</h2><p>{{t('common.confirm')}} {{deleting?.categoryName}}</p><q-banner v-if="formError" class="bg-red-1 text-negative">{{formError}}</q-banner></q-card-section><q-card-actions align="right"><q-btn round flat :icon="matClose" :aria-label="t('common.cancel')" @click="deleting=null"/><q-btn round color="negative" :icon="matDelete" :aria-label="t('common.confirmDelete')" :loading="busy" @click="remove"/></q-card-actions></q-card></q-dialog>
 </template>

@@ -15,7 +15,7 @@ import { router } from './router'
 createApp(App).use(createPinia()).use(router).use(Quasar, {
   iconSet: svgMaterialIcons,
   config: {
-    brand: { primary: '#236b54', secondary: '#65756e', positive: '#236b54', negative: '#a6403b' },
+    brand: { primary: '#5260ce', secondary: '#66708e', positive: '#087e68', negative: '#c64b49' },
   },
   directives: { ClosePopup },
   components: {

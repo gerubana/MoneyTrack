@@ -13,7 +13,7 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
   await page.getByRole('button',{name:'註冊並登入'}).click()
   await expect(page).toHaveURL(/\/ledger$/)
   await expect(page.getByRole('heading',{name:'收支記帳'})).toBeVisible()
-  await expect(page.getByRole('link',{name:'建立分類'})).toBeVisible()
+  await expect(page.getByRole('button',{name:'新增記帳'})).toBeEnabled()
 
   await page.getByRole('tab',{name:'分類管理'}).click()
   await page.getByRole('button',{name:'新增分類'}).click()

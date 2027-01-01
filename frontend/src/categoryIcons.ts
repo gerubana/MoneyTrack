@@ -56,3 +56,11 @@ export const categoryIcons = {
 export function categoryIcon(name: string) {
   return categoryIcons[name as keyof typeof categoryIcons] ?? categoryIcons.category
 }
+
+const iconTones = ['coral', 'indigo', 'mint', 'amber', 'sky', 'orchid'] as const
+
+// The same category icon keeps its color across the ledger and category picker.
+export function categoryTone(name: string) {
+  const index = Object.keys(categoryIcons).indexOf(name)
+  return 'tone-' + iconTones[Math.max(0, index) % iconTones.length]
+}

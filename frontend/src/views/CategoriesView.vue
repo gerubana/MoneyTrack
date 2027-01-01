@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { matAdd, matEdit, matDelete, matClose, matSave, matRefresh } from '@quasar/extras/material-icons'
-import { categoryIcons, categoryIcon } from '../categoryIcons'
+import { categoryIcons, categoryIcon, categoryTone } from '../categoryIcons'
 import { categoriesCreate, categoriesDelete, categoriesGetAll, categoriesUpdate } from '../api/generated/sdk.gen'
 import type { CategoryResponse, TransactionType } from '../api/generated/types.gen'
 import { errorMessage } from '../api/errors'
@@ -94,16 +94,16 @@ onMounted(load)
   <div v-if="loading" class="text-center q-pa-xl"><q-spinner size="24px" /> {{t('common.loading')}}</div>
   <div v-else-if="!error" class="row q-col-gutter-md">
     <div v-for="group in groups" :key="group.value" class="col-12 col-md-6">
-      <q-card flat bordered class="panel">
-        <q-card-section class="row items-center justify-between">
+      <q-card flat bordered class="panel category-panel" :class="group.value === 'Income' ? 'category-income' : 'category-expense'">
+        <q-card-section class="category-panel-heading row items-center justify-between">
           <h2>{{t(group.value==='Income'?'category.income':'category.expense')}}</h2>
           <q-badge rounded :color="group.value === 'Income' ? 'green-1' : 'red-1'"
             :text-color="group.value === 'Income' ? 'primary' : 'negative'" :label="group.categories.length + ' ' + t('category.count')" />
         </q-card-section>
         <q-card-section v-if="!group.categories.length" class="text-center muted q-py-xl">{{t('category.empty')}}</q-card-section>
         <q-list v-else separator class="q-px-md">
-          <q-item v-for="category in group.categories" :key="category.id" data-testid="category-row" class="q-py-md">
-            <q-item-section avatar><q-icon :name="categoryIcon(category.icon)"/></q-item-section><q-item-section><q-item-label>{{ category.name }}</q-item-label></q-item-section>
+          <q-item v-for="category in group.categories" :key="category.id" data-testid="category-row" class="category-row">
+            <q-item-section avatar><span class="category-symbol" :class="categoryTone(category.icon)"><q-icon :name="categoryIcon(category.icon)" size="22px"/></span></q-item-section><q-item-section><q-item-label>{{ category.name }}</q-item-label></q-item-section>
             <q-item-section side>
               <div class="row q-gutter-xs">
                 <q-btn outline size="sm" color="primary" :icon="matEdit" round :aria-label="t('common.edit')" @click="open(category)" />
@@ -126,7 +126,7 @@ onMounted(load)
             maxlength="80" lazy-rules :rules="[v => !!v?.trim() || t('category.nameRequired')]" />
           <q-select v-model="form.type" outlined :label="t('category.type')" :options="typeOptions" emit-value map-options
             :disable="editId !== null" data-testid="categoryType" />
-          <div class="text-caption">{{t('category.icon')}}</div><div class="row q-gutter-xs"><q-btn v-for="(icon,key) in categoryIcons" :key="key" round dense :flat="form.icon!==key" :color="form.icon===key?'primary':'grey-7'" :icon="icon" :aria-label="key" @click="form.icon=key"><q-tooltip>{{key}}</q-tooltip></q-btn></div><div class="row justify-end q-gutter-sm">
+          <div class="text-caption">{{t('category.icon')}}</div><div class="category-icon-grid"><q-btn v-for="(icon,key) in categoryIcons" :key="key" round unelevated :class="[categoryTone(key), { 'icon-selected': form.icon === key }]" :aria-pressed="form.icon===key" :icon="icon" :aria-label="key" @click="form.icon=key"><q-tooltip>{{key}}</q-tooltip></q-btn></div><div class="row justify-end q-gutter-sm">
             <q-btn flat :icon="matClose" round :aria-label="t('common.cancel')" :disable="busy" @click="dialog = false" />
             <q-btn unelevated color="primary" :icon="matSave" round :aria-label="t('common.save')" type="submit" :loading="busy" />
           </div>

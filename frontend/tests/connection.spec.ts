@@ -67,15 +67,34 @@ test('a connection failure during ledger reload removes every metric and record'
   await expect(page.getByTestId('balance')).toHaveText('0.00')
 })
 
-test('account actions have visible icon labels and no reset action on mobile', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+test('account actions have visible icon labels and align with each card at mobile and desktop widths', async ({ page }) => {
   await page.goto('/account')
-  for (const name of ['登入', '註冊', '匯出 CSV', '匯入 CSV']) {
-    const button = page.getByRole(name === '登入' || name === '註冊' ? 'link' : 'button', { name, exact: true })
-    await expect(button).toBeVisible()
-    await expect(button).toContainText(name)
+  for (const width of [390, 590, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    const login = page.getByRole('link', { name: '登入', exact: true })
+    const register = page.getByRole('link', { name: '註冊', exact: true })
+    const exportButton = page.getByRole('button', { name: '匯出 CSV', exact: true })
+    const importButton = page.getByRole('button', { name: '匯入 CSV', exact: true })
+    for (const button of [login, register, exportButton, importButton]) {
+      await expect(button).toBeVisible()
+      await expect(button.locator('.q-icon')).toBeVisible()
+    }
+    await expect(login).toContainText('登入')
+    await expect(register).toContainText('註冊')
+    await expect(exportButton).toContainText('匯出 CSV')
+    await expect(importButton).toContainText('匯入 CSV')
+    const aligned = await Promise.all([
+      page.getByTestId('account-profile-heading').boundingBox(),
+      login.boundingBox(),
+      exportButton.boundingBox(),
+      page.locator('.account-language').boundingBox(),
+      page.getByTestId('app-versions').boundingBox(),
+    ])
+    const left = aligned[0]!.x
+    expect(aligned.every(box => box !== null && Math.abs(box.x - left) <= 1)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await expect(page.getByRole('button', { name: '清空訪客帳本' })).toHaveCount(0)
   }
-  await expect(page.getByRole('button', { name: '清空訪客帳本' })).toHaveCount(0)
 })
 
 test('new guest uses the server-confirmed initial ledger and returning guest reads current data', async ({ page }) => {
@@ -87,4 +106,44 @@ test('new guest uses the server-confirmed initial ledger and returning guest rea
   await page.reload()
   await expect(page.getByTestId('balance')).toHaveText('0.00')
   expect(dashboards).toBe(1)
+})
+
+test('new guest can record using defaults and filter fields align', async ({ page }) => {
+  await page.goto('/ledger')
+  await expect(page.getByTestId('balance')).toHaveText('0.00')
+  await page.getByRole('button', { name: '新增記帳', exact: true }).click()
+  await page.getByTestId('categoryId').click()
+  await expect(page.getByRole('option', { name: '餐飲（支出）' })).toBeVisible()
+  await expect(page.getByRole('option', { name: '薪資（收入）' })).toBeVisible()
+  await page.getByRole('option', { name: '餐飲（支出）' }).click()
+  await expect(page.getByTestId('category-picker')).toBeHidden()
+  await page.getByRole('button', { name: '取消', exact: true }).click()
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.getByRole('button', { name: '查詢條件', exact: true }).click()
+    const date = page.locator('.filter-date')
+    await expect(date).toBeVisible()
+    const left = await date.boundingBox()
+    const fields = await page.locator('.filter-fields').boundingBox()
+    expect(Math.abs(left!.x - fields!.x)).toBeLessThanOrEqual(1)
+    await page.getByTestId('filterType').click()
+    await page.getByRole('option', { name: '收入', exact: true }).click()
+    await page.getByTestId('filterCategory').click()
+    const picker = page.getByTestId('category-picker')
+    await expect(picker).toBeVisible()
+    const bounds = await picker.boundingBox()
+    expect(bounds!.width).toBeLessThanOrEqual(Math.min(490, width - 24) + 1)
+    await expect(picker.getByRole('option', { name: '薪資（收入）' })).toBeVisible()
+    await expect(picker.getByRole('option', { name: '餐飲（支出）' })).toHaveCount(0)
+    await expect(picker.getByRole('option', { name: '所有分類' })).toBeVisible()
+    await picker.getByRole('option', { name: '薪資（收入）' }).click()
+    await expect(picker).toBeHidden()
+    await expect(page.getByTestId('filterCategory')).toContainText('薪資')
+    await page.getByTestId('filterCategory').click()
+    await expect(picker.getByRole('option', { name: '薪資（收入）' })).toHaveAttribute('aria-selected', 'true')
+    await picker.getByRole('button', { name: '取消' }).click()
+    await expect(picker).toBeHidden()
+    await page.getByRole('button', { name: '查詢條件', exact: true }).click()
+    await expect(date).toBeHidden()
+  }
 })
