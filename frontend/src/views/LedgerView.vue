@@ -129,7 +129,7 @@ onMounted(load)
         <q-btn class="filter-date" outline color="primary" :icon="matCalendarToday" :label="dateLabel"><q-popup-proxy><div class="q-pa-sm bg-white"><q-date :model-value="dateRange" range mask="YYYY-MM-DD" @update:model-value="setRange"/><div class="row justify-around q-mt-sm"><q-btn v-for="days in [1,7,30,180]" :key="days" dense flat :label="t(days===1?'ledger.today':`ledger.days${days}`)" @click="quick(days)" v-close-popup/></div></div></q-popup-proxy></q-btn>
         <div class="filter-fields">
           <div>
-            <q-select v-model="filters.type" outlined dense :label="t('ledger.type')" :options="filterTypeOptions" popup-content-class="filter-type-popup" emit-value map-options data-testid="filterType" @update:model-value="filters.categoryId=''"/>
+            <q-select v-model="filters.type" outlined dense behavior="menu" :label="t('ledger.type')" :options="filterTypeOptions" popup-content-class="filter-type-popup" emit-value map-options data-testid="filterType" @update:model-value="filters.categoryId=''"/>
           </div>
           <button type="button" class="filter-category-field" :disabled="!filters.type" data-testid="filterCategory"
             aria-haspopup="dialog" :aria-expanded="picker && pickerMode === 'filter'" @click="openPicker('filter')">
@@ -185,9 +185,3 @@ onMounted(load)
   </q-dialog>
   <q-dialog :model-value="!!deleting" :persistent="busy" @update:model-value="value=>{if(!value&&!busy)deleting=null}"><q-card class="dialog"><q-card-section><h2>{{t('ledger.delete')}}</h2><p>{{t('common.confirm')}} {{deleting?.categoryName}}</p><q-banner v-if="formError" class="bg-red-1 text-negative">{{formError}}</q-banner></q-card-section><q-card-actions align="right"><q-btn round flat :icon="matClose" :aria-label="t('common.cancel')" @click="deleting=null"/><q-btn round color="negative" :icon="matDelete" :aria-label="t('common.confirmDelete')" :loading="busy" @click="remove"/></q-card-actions></q-card></q-dialog>
 </template>
-
-<style scoped lang="scss">
-.q-select__dialog.filter-type-popup > .q-field {
-  display: none !important;
-}
-</style>

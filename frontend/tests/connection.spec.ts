@@ -147,3 +147,33 @@ test('new guest can record using defaults and filter fields align', async ({ pag
     await expect(date).toBeHidden()
   }
 })
+
+test('income and expense type uses an anchored menu on touch phones and desktop', async ({ browser, baseURL }) => {
+  for (const isMobile of [true, false]) {
+    const context = await browser.newContext({
+      baseURL, locale: 'zh-TW', isMobile, hasTouch: isMobile,
+      viewport: { width: isMobile ? 390 : 1280, height: 844 },
+      userAgent: isMobile ? 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' : undefined,
+    })
+    try {
+      const page = await context.newPage()
+      await page.goto('/ledger')
+      await expect(page.getByTestId('balance')).toHaveText('0.00')
+      await page.getByRole('button', { name: '查詢條件', exact: true }).click()
+      const select = page.getByTestId('filterType')
+      await select.click()
+      const menu = page.locator('.q-menu.filter-type-popup')
+      await expect(menu).toBeVisible()
+      await expect(page.locator('.q-select__dialog.filter-type-popup')).toHaveCount(0)
+      await expect(menu.getByRole('option', { name: '全部', exact: true })).toBeVisible()
+      await menu.getByRole('option', { name: '收入', exact: true }).click()
+      await expect(menu).toBeHidden()
+      await expect(page.getByTestId('filterCategory')).toBeEnabled()
+      await select.click()
+      await menu.getByRole('option', { name: '全部', exact: true }).click()
+      await expect(page.getByTestId('filterCategory')).toBeDisabled()
+    } finally {
+      await context.close()
+    }
+  }
+})
