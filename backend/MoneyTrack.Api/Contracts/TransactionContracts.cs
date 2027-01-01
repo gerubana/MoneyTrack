@@ -57,3 +57,5 @@ public sealed record TransactionResponse(
 public sealed record SummaryResponse(decimal Income, decimal Expense, decimal Balance);
 
 public sealed record TransactionPage(List<TransactionResponse> Items, bool HasMore);
+
+public sealed record LedgerDashboard(List<CategoryResponse> Categories, TransactionPage Page, SummaryResponse Summary);

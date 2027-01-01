@@ -20,7 +20,7 @@ public sealed class LoginRequest
     public string Password { get; init; } = string.Empty;
 }
 
-public sealed record TokenResponse(string AccessToken, DateTime ExpiresAtUtc);
+public sealed record TokenResponse(string AccessToken, DateTime ExpiresAtUtc, UserResponse User);
 public sealed record UserResponse(string Id, string Email, IList<string> Roles, bool IsGuest, string? Locale);
 
 

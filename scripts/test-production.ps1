@@ -32,7 +32,7 @@ try {
     Check ((Call '/swagger/index.html').StatusCode -eq 404) 'Swagger disabled in Production'
     $a = @{'X-MoneyTrack-Origin'=$origin;'X-MoneyTrack-Client-IP'='192.0.2.1';'X-MoneyTrack-CSRF'='1'}
     $b = @{'X-MoneyTrack-Origin'=$origin;'X-MoneyTrack-Client-IP'='192.0.2.2';'X-MoneyTrack-CSRF'='1'}
-    $aGuest = Call '/api/auth/guest' POST $a
+    $aGuest = Call '/api/auth/session' POST $a
     $bGuest = Call '/api/auth/guest' POST $b
     Check ($aGuest.StatusCode -eq 200 -and $bGuest.StatusCode -eq 200) 'Independent demo guests created'
     Check (($aGuest.Headers['Set-Cookie'] -join ';') -match '(?i)secure' -and ($aGuest.Headers['Set-Cookie'] -join ';') -match '(?i)httponly') 'Secure HttpOnly guest cookie'
@@ -46,17 +46,20 @@ try {
     $aRow = (Call '/api/transactions' POST $a @{categoryId=$aCategory.id;amount=10;date='2026-12-27'}).Content | ConvertFrom-Json
     $bRow = (Call '/api/transactions' POST $b @{categoryId=$bCategory.id;amount=20;date='2026-12-27'}).Content | ConvertFrom-Json
     Check ((Call "/api/transactions/$($bRow.id)" GET $a).StatusCode -eq 404) 'Guests cannot access each other'
-    $reset = Call '/api/demo/reset' POST $a
-    Check ($reset.StatusCode -eq 204) "Guest reset endpoint ($($reset.StatusCode))"
-    Check ((((Call '/api/transactions' GET $a).Content | ConvertFrom-Json).Count -eq 0) -and (((Call '/api/categories' GET $a).Content | ConvertFrom-Json).Count -eq 0) -and (((Call '/api/transactions' GET $b).Content | ConvertFrom-Json)[0].id -eq $bRow.id)) 'Reset clears own ledger and preserves other guest'
+    $dashboard = (Call '/api/transactions/dashboard' GET $a).Content | ConvertFrom-Json
+    Check ($dashboard.page.items.Count -eq 1 -and $dashboard.page.items[0].id -eq $aRow.id -and $dashboard.summary.expense -eq 10 -and $dashboard.categories.Count -eq 1) 'Dashboard returns only owned categories, page and summary'
+    Check ((Call "/api/transactions/$($aRow.id)" DELETE $a).StatusCode -eq 204) 'Visitor can delete their own transaction'
+    Check ((Call '/api/demo/reset' POST $a).StatusCode -eq 404) 'Removed reset endpoint is unavailable'
     $memberHeaders = @{'X-MoneyTrack-Origin'=$origin;'X-MoneyTrack-Client-IP'='192.0.2.3';'X-MoneyTrack-CSRF'='1'}
     $account = @{email=('demo-check-'+[Guid]::NewGuid().ToString('N')+'@example.invalid');password=('Test!aA1-'+[Guid]::NewGuid().ToString('N'))}
     Check ((Call '/api/auth/register' POST $memberHeaders $account).StatusCode -eq 201) 'Synthetic member registration'
     $memberLogin = Call '/api/auth/login' POST $memberHeaders $account
     $memberHeaders.Authorization = 'Bearer ' + ($memberLogin.Content | ConvertFrom-Json).accessToken
-    Check ((Call '/api/demo/reset' POST $memberHeaders).StatusCode -eq 403) 'Member cannot use guest reset'
+    Check ((Call '/api/demo/reset' POST $memberHeaders).StatusCode -eq 404) 'Removed reset endpoint unavailable to members'
+    $rateHeaders = $a.Clone()
+    $rateHeaders.Remove('X-MoneyTrack-CSRF')
     $limit = 0
-    for ($i=0; $i -lt 12; $i++) { if ((Call '/api/demo/reset' POST $a).StatusCode -eq 429) { $limit++ } }
+    for ($i=0; $i -lt 12; $i++) { if ((Call '/api/auth/session' POST $rateHeaders).StatusCode -eq 429) { $limit++ } }
     Check ($limit -gt 0) 'Public abuse throttling returns 429'
 } catch {
     docker @compose logs api --tail=30

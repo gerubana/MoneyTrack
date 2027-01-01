@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using MoneyTrack.Api.Contracts;
 using MoneyTrack.Api.Data;
 using MoneyTrack.Api.Localization;
@@ -11,13 +12,15 @@ namespace MoneyTrack.Api.Controllers;
 
 [ApiController]
 [Route("api/localization")]
-public sealed class LocalizationController(MoneyTrackDbContext db) : ControllerBase
+public sealed class LocalizationController(MoneyTrackDbContext db, IMemoryCache cache) : ControllerBase
 {
     [HttpGet]
     [AllowAnonymous]
     public async Task<ActionResult<LocalizationResponse>> Get([FromQuery] string? locale, CancellationToken cancellationToken)
     {
         var selected = UiLanguages.Resolve(locale, Request.Headers.AcceptLanguage);
+        if (cache.TryGetValue<LocalizationResponse>("ui-translations:" + selected, out var cached) && cached is not null)
+            return cached;
         var rows = await db.UiTranslations.AsNoTracking()
             .Where(row => row.Locale == UiLanguages.DefaultLocale || row.Locale == selected)
             .ToListAsync(cancellationToken);
@@ -25,7 +28,9 @@ public sealed class LocalizationController(MoneyTrackDbContext db) : ControllerB
             .ToDictionary(row => row.Key, row => row.Value);
         foreach (var row in rows.Where(row => row.Locale == selected))
             messages[row.Key] = row.Value;
-        return new LocalizationResponse(selected, UiLanguages.Supported, messages);
+        var response = new LocalizationResponse(selected, UiLanguages.Supported, messages);
+        cache.Set("ui-translations:" + selected, response, TimeSpan.FromMinutes(10));
+        return response;
     }
 
     [Authorize]

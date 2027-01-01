@@ -46,6 +46,7 @@ public sealed class MoneyTrackDbContext(DbContextOptions<MoneyTrackDbContext> op
             .HasConversion(value => value!.Value.ToTimeSpan(), value => TimeOnly.FromTimeSpan(value))
             .HasColumnType("time");
         transactions.HasIndex(transaction => transaction.Date);
+        transactions.HasIndex(transaction => new { transaction.CategoryId, transaction.Date, transaction.Id });
         transactions.HasOne(transaction => transaction.Category)
             .WithMany(category => category.Transactions)
             .HasForeignKey(transaction => transaction.CategoryId)

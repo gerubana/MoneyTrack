@@ -309,9 +309,9 @@ namespace MoneyTrack.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CategoryId");
-
                     b.HasIndex("Date");
+
+                    b.HasIndex("CategoryId", "Date", "Id");
 
                     b.ToTable("Transactions", null, t =>
                         {
@@ -1502,42 +1502,6 @@ namespace MoneyTrack.Api.Data.Migrations
                             Locale = "en-US",
                             Key = "account.imported",
                             Value = "Import complete"
-                        },
-                        new
-                        {
-                            Locale = "zh-TW",
-                            Key = "demo.reset",
-                            Value = "清空訪客帳本"
-                        },
-                        new
-                        {
-                            Locale = "en-US",
-                            Key = "demo.reset",
-                            Value = "Clear guest ledger"
-                        },
-                        new
-                        {
-                            Locale = "zh-TW",
-                            Key = "demo.confirm",
-                            Value = "將清除目前訪客帳本的所有紀錄及分類。確定清空？"
-                        },
-                        new
-                        {
-                            Locale = "en-US",
-                            Key = "demo.confirm",
-                            Value = "Clear all transactions and categories in this guest ledger?"
-                        },
-                        new
-                        {
-                            Locale = "zh-TW",
-                            Key = "demo.resetDone",
-                            Value = "已重置訪客帳本"
-                        },
-                        new
-                        {
-                            Locale = "en-US",
-                            Key = "demo.resetDone",
-                            Value = "Guest ledger reset"
                         },
                         new
                         {

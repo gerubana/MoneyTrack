@@ -18,6 +18,16 @@ public sealed class AuthController(
     UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn,
     TokenService tokens, MoneyTrackDbContext db, IWebHostEnvironment environment) : ControllerBase
 {
+    [HttpPost("session")]
+    [AllowAnonymous]
+    public async Task<ActionResult<TokenResponse>> Session(CancellationToken cancellationToken)
+    {
+        var restored = await Refresh(cancellationToken);
+        if (restored.Result is not UnauthorizedResult)
+            return restored;
+        return await Guest(cancellationToken);
+    }
+
     [HttpPost("guest")]
     [AllowAnonymous]
     public async Task<ActionResult<TokenResponse>> Guest(CancellationToken cancellationToken)
@@ -48,7 +58,7 @@ public sealed class AuthController(
         if (!result.Succeeded)
             return IdentityError(result);
 
-        var session = await tokens.CreateAsync(visitor, cancellationToken);
+        var session = await tokens.CreateAsync(visitor, cancellationToken, []);
         await transaction.CommitAsync(cancellationToken);
         WriteCookie(session.Refresh, session.RefreshExpiry, TokenService.GuestCookieName);
         return session.Access;

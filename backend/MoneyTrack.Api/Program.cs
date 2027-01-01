@@ -15,6 +15,7 @@ using MoneyTrack.Api.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
+builder.Services.AddMemoryCache();
 builder.Services.AddOpenApi(options =>
 {
     options.AddSchemaTransformer((schema, context, cancellationToken) =>
@@ -90,7 +91,7 @@ if (tokenOptions.AccessMinutes <= 0 || tokenOptions.RefreshDays <= 0)
 var key = tokenOptions.GetSigningKey();
 builder.Services.AddSingleton(tokenOptions);
 builder.Services.AddScoped<TokenService>();
-builder.Services.AddScoped<DemoLedger>();
+
 var publicOrigin = builder.Configuration["PublicApi:OriginKey"];
 if (!builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(publicOrigin))
     throw new InvalidOperationException("PublicApi:OriginKey is required outside Development.");

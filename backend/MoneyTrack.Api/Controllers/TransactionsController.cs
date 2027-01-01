@@ -28,6 +28,33 @@ public sealed class TransactionsController(MoneyTrackDbContext db) : ControllerB
         [FromQuery, System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)] int offset = 0,
         CancellationToken cancellationToken = default)
     {
+        return await ReadPage(query, size, offset, cancellationToken);
+    }
+
+    [HttpGet("dashboard")]
+    public async Task<ActionResult<LedgerDashboard>> Dashboard([FromQuery] TransactionQuery query,
+        [FromQuery, System.ComponentModel.DataAnnotations.Range(1, 100)] int size = 20,
+        CancellationToken cancellationToken = default)
+    {
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            var categories = await db.Categories.AsNoTracking().Where(category => category.UserId == OwnerId)
+                .OrderBy(category => category.Type).ThenBy(category => category.Name)
+                .Select(category => new CategoryResponse(category.Id, category.Name, category.Type, category.Icon))
+                .ToListAsync(cancellationToken);
+            var page = await ReadPage(query, size, 0, cancellationToken);
+            var summary = await ReadSummary(query, cancellationToken);
+            return new LedgerDashboard(categories, page, summary);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    private async Task<TransactionPage> ReadPage(TransactionQuery query, int size, int offset, CancellationToken cancellationToken)
+    {
         var rows = await Project(Filter(query).OrderByDescending(row => row.Date)
             .ThenByDescending(row => row.Id).Skip(offset).Take(size + 1)).ToListAsync(cancellationToken);
         return new TransactionPage(rows.Take(size).ToList(), rows.Count > size);
@@ -43,6 +70,11 @@ public sealed class TransactionsController(MoneyTrackDbContext db) : ControllerB
 
     [HttpGet("summary")]
     public async Task<ActionResult<SummaryResponse>> Summary([FromQuery] TransactionQuery query, CancellationToken cancellationToken)
+    {
+        return await ReadSummary(query, cancellationToken);
+    }
+
+    private async Task<SummaryResponse> ReadSummary(TransactionQuery query, CancellationToken cancellationToken)
     {
         var totals = await Filter(query).GroupBy(transaction => transaction.Category.Type)
             .Select(group => new { Type = group.Key, Total = group.Sum(transaction => transaction.Amount) })
