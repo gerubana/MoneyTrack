@@ -77,6 +77,7 @@ export type TokenResponse = {
     accessToken: string;
     expiresAtUtc: string;
     user: UserResponse;
+    initialLedger?: null | LedgerDashboard;
 };
 
 export type TransactionPage = {

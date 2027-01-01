@@ -56,10 +56,10 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = data.user
     const currentSession = session
     const [dashboard] = await Promise.all([
-      preloadLedger ? transactionsDashboard({ query: { size: 20 }, throwOnError: true }) : Promise.resolve(null),
+      preloadLedger ? data.initialLedger ?? transactionsDashboard({ query: { size: 20 }, throwOnError: true }).then(result => result.data) : null,
       locale.load(data.user.locale)
     ])
-    if (currentSession === session && dashboard) initialLedger = dashboard.data
+    if (currentSession === session && dashboard) initialLedger = dashboard
   }
 
   function takeInitialLedger() {

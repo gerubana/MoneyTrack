@@ -77,3 +77,14 @@ test('account actions have visible icon labels and no reset action on mobile', a
   }
   await expect(page.getByRole('button', { name: '清空訪客帳本' })).toHaveCount(0)
 })
+
+test('new guest uses the server-confirmed initial ledger and returning guest reads current data', async ({ page }) => {
+  let dashboards = 0
+  page.on('request', request => { if (request.url().includes('/api/transactions/dashboard')) dashboards++ })
+  await page.goto('/ledger')
+  await expect(page.getByTestId('balance')).toHaveText('0.00')
+  expect(dashboards).toBe(0)
+  await page.reload()
+  await expect(page.getByTestId('balance')).toHaveText('0.00')
+  expect(dashboards).toBe(1)
+})
