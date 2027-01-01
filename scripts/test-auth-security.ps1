@@ -73,6 +73,13 @@ try {
     'PASS: Identity locks account after five failed attempts'
 }
 finally {
-    ExecuteSql "DELETE FROM AspNetUsers WHERE Id='$id' AND Email='$email';"
+    ExecuteSql @"
+START TRANSACTION;
+DELETE c FROM Categories c
+JOIN AspNetUsers u ON u.Id = c.UserId
+WHERE u.Id = '$id' AND u.Email = '$email';
+DELETE FROM AspNetUsers WHERE Id = '$id' AND Email = '$email';
+COMMIT;
+"@
 }
 'PASS: 5 supplemental security checks; synthetic security user removed.'
