@@ -2,24 +2,21 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { watch } from 'vue'
 import { useAuthStore } from './stores/auth'
 import { useConnectionStore } from './stores/connection'
-import AuthView from './views/AuthView.vue'
 import MainLayout from './layouts/MainLayout.vue'
 import LedgerView from './views/LedgerView.vue'
-import CategoriesView from './views/CategoriesView.vue'
-import AccountView from './views/AccountView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/login', name: 'login', component: AuthView, meta: { guest: true } },
-    { path: '/register', name: 'register', component: AuthView, meta: { guest: true } },
+    { path: '/login', name: 'login', component: () => import('./views/AuthView.vue'), meta: { guest: true } },
+    { path: '/register', name: 'register', component: () => import('./views/AuthView.vue'), meta: { guest: true } },
     {
       path: '/', component: MainLayout, meta: { requiresAuth: true },
       children: [
         { path: '', redirect: { name: 'ledger' } },
         { path: 'ledger', name: 'ledger', component: LedgerView },
-        { path: 'categories', name: 'categories', component: CategoriesView },
-        { path: 'account', name: 'account', component: AccountView },
+        { path: 'categories', name: 'categories', component: () => import('./views/CategoriesView.vue') },
+        { path: 'account', name: 'account', component: () => import('./views/AccountView.vue') },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: { name: 'ledger' } },

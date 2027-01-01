@@ -3,7 +3,7 @@ import { createPinia } from 'pinia'
 import {
   Quasar, QBanner, QBadge, QBtn, QCard, QCardActions, QCardSection,
   QDialog, QFooter, QForm, QHeader, QInput, QItem, QItemLabel, QItemSection,
-  QLayout, QList, QPage, QPageContainer, QRouteTab, QSelect, QSpinner, QTabs, QTable, QTd,
+  QLayout, QList, QPage, QPageContainer, QRouteTab, QSelect, QSpinner, QTabs,
   QToolbar, QToolbarTitle, QIcon, QTooltip, QDate, QPopupProxy, QSlideTransition, QInfiniteScroll, ClosePopup,
 } from 'quasar'
 import svgMaterialIcons from 'quasar/icon-set/svg-material-icons'
@@ -21,6 +21,6 @@ createApp(App).use(createPinia()).use(router).use(Quasar, {
   components: {
     QBanner, QBadge, QBtn, QCard, QCardActions, QCardSection, QDialog,
     QFooter, QForm, QHeader, QInput, QItem, QItemLabel, QItemSection, QLayout,
-    QList, QPage, QPageContainer, QRouteTab, QSelect, QSpinner, QTabs, QTable, QTd, QToolbar, QToolbarTitle, QIcon, QTooltip, QDate, QPopupProxy, QSlideTransition, QInfiniteScroll,
+    QList, QPage, QPageContainer, QRouteTab, QSelect, QSpinner, QTabs, QToolbar, QToolbarTitle, QIcon, QTooltip, QDate, QPopupProxy, QSlideTransition, QInfiniteScroll,
   },
 }).mount('#app')
