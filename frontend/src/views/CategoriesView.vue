@@ -4,13 +4,14 @@ import { matAdd, matEdit, matDelete, matClose, matSave, matRefresh } from '@quas
 import { categoryIcons, categoryIcon, categoryTone } from '../categoryIcons'
 import { categoriesCreate, categoriesDelete, categoriesGetAll, categoriesUpdate } from '../api/generated/sdk.gen'
 import type { CategoryResponse, TransactionType } from '../api/generated/types.gen'
-import { errorMessage } from '../api/errors'
+import { apiErrorDetails, errorMessage, remainingErrorMessage, type FieldErrors } from '../api/errors'
 import { useLocaleStore } from '../stores/locale'
 const { t } = useLocaleStore()
 
 const categories = ref<CategoryResponse[]>([])
 const error = ref('')
 const formError = ref('')
+const fieldErrors = ref<FieldErrors>({})
 const loading = ref(true)
 const busy = ref(false)
 const dialog = ref(false)
@@ -42,6 +43,7 @@ async function load() {
 
 function open(category?: CategoryResponse) {
   formError.value = ''
+  fieldErrors.value = {}
   editId.value = category?.id ?? null
   form.value = category ? { name: category.name, type: category.type, icon: category.icon } : { name: '', type: 'Expense', icon: 'category' }
   dialog.value = true
@@ -50,6 +52,7 @@ function open(category?: CategoryResponse) {
 async function save() {
   busy.value = true
   formError.value = ''
+  fieldErrors.value = {}
   const body = { ...form.value, name: form.value.name.trim() }
   try {
     if (editId.value === null) await categoriesCreate({ body, throwOnError: true })
@@ -57,7 +60,9 @@ async function save() {
     dialog.value = false
     await load()
   } catch (e) {
-    formError.value = errorMessage(e)
+    const details = apiErrorDetails(e)
+    fieldErrors.value = details.fields
+    formError.value = remainingErrorMessage(details, ['name', 'type', 'icon'])
   } finally {
     busy.value = false
   }
@@ -123,10 +128,14 @@ onMounted(load)
         <q-form class="q-gutter-y-md" @submit="save">
           <q-banner v-if="formError" rounded role="alert" class="bg-red-1 text-negative">{{ formError }}</q-banner>
           <q-input v-model="form.name" outlined :label="t('category.name')" :aria-label="t('category.name')" name="categoryName"
-            maxlength="80" lazy-rules :rules="[v => !!v?.trim() || t('category.nameRequired')]" />
-          <q-select v-model="form.type" outlined :label="t('category.type')" :options="typeOptions" emit-value map-options
-            :disable="editId !== null" data-testid="categoryType" />
-          <div class="text-caption">{{t('category.icon')}}</div><div class="category-icon-grid"><q-btn v-for="(icon,key) in categoryIcons" :key="key" round unelevated :class="[categoryTone(key), { 'icon-selected': form.icon === key }]" :aria-pressed="form.icon===key" :icon="icon" :aria-label="key" @click="form.icon=key"><q-tooltip>{{key}}</q-tooltip></q-btn></div><div class="row justify-end q-gutter-sm">
+            maxlength="80" lazy-rules hide-bottom-space :rules="[v => !!v?.trim() || t('category.nameRequired')]"
+            :error="!!fieldErrors.name?.length" :error-message="fieldErrors.name?.join('\n')" @update:model-value="delete fieldErrors.name" />
+          <q-select v-model="form.type" outlined behavior="menu" :label="t('category.type')" :options="typeOptions" emit-value map-options
+            :disable="editId !== null" data-testid="categoryType" hide-bottom-space :error="!!fieldErrors.type?.length"
+            :error-message="fieldErrors.type?.join('\n')" @update:model-value="delete fieldErrors.type" />
+          <div class="text-caption">{{t('category.icon')}}</div><div class="category-icon-grid"><q-btn v-for="(icon,key) in categoryIcons" :key="key" round unelevated :class="[categoryTone(key), { 'icon-selected': form.icon === key }]" :aria-pressed="form.icon===key" :icon="icon" :aria-label="key" @click="form.icon=key;delete fieldErrors.icon"><q-tooltip>{{key}}</q-tooltip></q-btn></div>
+          <p v-if="fieldErrors.icon?.length" class="text-negative field-error-text" role="alert">{{fieldErrors.icon.join('\n')}}</p>
+          <div class="row justify-end q-gutter-sm">
             <q-btn flat :icon="matClose" round :aria-label="t('common.cancel')" :disable="busy" @click="dialog = false" />
             <q-btn unelevated color="primary" :icon="matSave" round :aria-label="t('common.save')" type="submit" :loading="busy" />
           </div>

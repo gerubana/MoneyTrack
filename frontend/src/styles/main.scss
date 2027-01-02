@@ -31,6 +31,7 @@ h2 {
 
 a { color: inherit; text-decoration: none; }
 .muted, small { color: $muted; }
+.field-error-text, .q-banner.text-negative .q-banner__content { white-space: pre-line; overflow-wrap: anywhere; }
 .income { color: $income; }
 .expense { color: $expense; }
 

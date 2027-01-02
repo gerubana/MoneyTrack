@@ -8,8 +8,10 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
   await expect(page).toHaveURL(/\/ledger$/)
   await page.getByRole('tab',{name:'帳戶'}).click()
   await page.getByRole('link',{name:'註冊',exact:true}).click()
+  await expect(page.getByText('至少 8 字元，包含大小寫英文、數字及特殊符號。', { exact: true })).toBeVisible()
+  await expect(page.getByText('密碼至少需要一個大寫英文字母（A-Z）。', { exact: true })).toHaveCount(0)
   await page.getByLabel('電子郵件').fill(email)
-  await page.getByLabel('密碼').fill(password)
+  await page.getByLabel('密碼', {exact:true}).fill(password)
   await page.getByRole('button',{name:'註冊並登入'}).click()
   await expect(page).toHaveURL(/\/ledger$/)
   await expect(page.getByRole('heading',{name:'收支記帳'})).toBeVisible()
@@ -138,6 +140,43 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
     await expect(page.getByText(category,{exact:true})).toHaveCount(0)
   }
   await page.getByRole('tab',{name:'帳戶'}).click()
+  for (const [trigger, dialogId, action] of [
+    ['修改密碼', 'password-dialog', '儲存'],
+    ['匯入 CSV', 'import-dialog', '匯入 CSV'],
+  ]) {
+    await page.getByRole('button', { name: trigger, exact: true }).click()
+    const dialog = page.getByTestId(dialogId)
+    const cancel = dialog.getByRole('button', { name: '取消', exact: true })
+    const confirm = dialog.getByRole('button', { name: action, exact: true })
+    for (const button of [cancel, confirm]) {
+      await expect(button).toBeVisible()
+      await expect(button.locator('.q-icon')).toBeVisible()
+      await expect(button).toHaveText('')
+      await expect(button).toHaveClass(/q-btn--round/)
+    }
+    const [cancelBounds, confirmBounds, dialogBounds] = await Promise.all([cancel.boundingBox(), confirm.boundingBox(), dialog.boundingBox()])
+    expect(confirmBounds!.x).toBeGreaterThan(cancelBounds!.x)
+    expect(dialogBounds!.x + dialogBounds!.width - confirmBounds!.x - confirmBounds!.width).toBeLessThanOrEqual(24)
+    if (dialogId === 'password-dialog') {
+      await expect(confirm).toBeEnabled()
+      const currentPassword = dialog.getByLabel('目前密碼', { exact: true })
+      const newPassword = dialog.getByLabel('新密碼', { exact: true })
+      await currentPassword.fill('wrong-password')
+      await newPassword.fill('lower123!')
+      await dialog.getByRole('button', { name: '顯示密碼', exact: true }).first().click()
+      await expect(currentPassword).toHaveAttribute('type', 'text')
+      await expect(newPassword).toHaveAttribute('type', 'password')
+      await dialog.getByRole('button', { name: '隱藏密碼', exact: true }).click()
+      await expect(currentPassword).toHaveAttribute('type', 'password')
+      await confirm.click()
+      await expect(dialog.getByText('密碼至少需要一個大寫英文字母（A-Z）。', { exact: true })).toBeVisible()
+      await newPassword.fill('Abcd12!x')
+      await confirm.click()
+      await expect(dialog.getByText('目前密碼不正確。', { exact: true })).toBeVisible()
+    }
+    await cancel.click()
+    await expect(dialog).toBeHidden()
+  }
   await page.getByRole('button',{name:'登出'}).click()
   await expect(page).toHaveURL(/\/ledger$/)
   await page.goto('/ledger')
@@ -146,15 +185,117 @@ test('register, login, categories, ledger, refresh, filter and logout', async ({
   await page.getByRole('link',{name:'登入',exact:true}).click()
   await expect(page).toHaveURL(/\/login$/)
   await page.getByLabel('電子郵件').fill(email)
-  await page.getByLabel('密碼').fill('wrong-password')
+  await page.getByLabel('密碼', {exact:true}).fill('wrong-password')
   await page.getByRole('button',{name:'登入',exact:true}).click()
   await expect(page.getByRole('alert')).toBeVisible()
-  await page.getByLabel('密碼').fill(password)
+  await page.getByLabel('密碼', {exact:true}).fill(password)
   await page.getByRole('button',{name:'登入',exact:true}).click()
   await expect(page).toHaveURL(/\/ledger$/)
   await page.getByRole('tab',{name:'帳戶'}).click()
   await page.getByRole('button',{name:'登出'}).click()
   await expect(page).toHaveURL(/\/ledger$/)
+})
+
+test('registration and login reject malformed email before submitting in both languages', async ({ browser, baseURL }) => {
+  for (const language of ['zh-TW', 'en-US']) {
+    const context = await browser.newContext({ baseURL, locale: language })
+    try {
+      const page = await context.newPage()
+      let submissions = 0
+      page.on('request', request => {
+        if (request.method() === 'POST' && /\/api\/auth\/(register|login)$/.test(request.url())) submissions++
+      })
+      const chinese = language === 'zh-TW'
+      const message = chinese ? '請輸入有效的電子郵件格式（例如 name@example.com）。' : 'Enter a valid email address (for example, name@example.com).'
+      for (const path of ['/register', '/login']) {
+        await page.goto(path)
+        const email = page.getByLabel(chinese ? '電子郵件' : 'Email', { exact: true })
+        const password = page.getByLabel(chinese ? '密碼' : 'Password', { exact: true })
+        const button = page.getByRole('button', { name: path === '/register' ? (chinese ? '註冊並登入' : 'Sign up and sign in') : (chinese ? '登入' : 'Sign in'), exact: true })
+        await password.fill('Abcd12!x')
+        for (const invalid of ['test@gmai', 'person..name@example.com']) {
+          await email.fill(invalid)
+          await button.click()
+          await expect(page.getByText(message, { exact: true })).toBeVisible()
+          expect(submissions).toBe(0)
+          await expect(page).toHaveURL(new RegExp(path + '$'))
+        }
+      }
+    } finally {
+      await context.close()
+    }
+  }
+})
+
+test('registration consumes backend password policy and renders API errors under the correct field', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/auth/password-policy', route => route.fulfill({ json: {
+    minimumLength: 12, maximumLength: 128, requireUppercase: true, requireLowercase: true,
+    requireDigit: true, requireNonAlphanumeric: true, requiredUniqueChars: 1,
+  } }))
+  let submissions = 0
+  await page.route('**/api/auth/register', async route => {
+    submissions++
+    await route.fulfill({ status: 400, json: { errors: [
+      { code: 'PasswordRequiresUpper', description: 'Passwords must have at least one uppercase (\'A\'-\'Z\').' },
+      { code: 'PasswordRequiresDigit', description: 'Passwords must have at least one digit (\'0\'-\'9\').' },
+    ] } })
+  })
+  await page.goto('/register')
+  await page.getByLabel('電子郵件').fill('policy-test@example.invalid')
+  const password = page.getByLabel('密碼', { exact: true })
+  const field = page.locator('.q-field').filter({ has: page.locator('input[name="password"]') })
+  const submit = page.getByRole('button', { name: '註冊並登入' })
+  await expect(field.locator('.q-field__messages')).toHaveText('密碼至少需要 12 個字元。')
+  await password.fill('lower123!')
+  await page.getByRole('button', { name: '顯示密碼', exact: true }).click()
+  await expect(password).toHaveAttribute('type', 'text')
+  await page.getByRole('button', { name: '隱藏密碼', exact: true }).click()
+  await expect(password).toHaveAttribute('type', 'password')
+  await submit.click()
+  await expect(field.locator('.q-field__messages')).toContainText('密碼至少需要 12 個字元。')
+  await expect(field.locator('.q-field__messages')).toContainText('密碼至少需要一個大寫英文字母（A-Z）。')
+  const [messageBounds, submitBounds] = await Promise.all([field.locator('.q-field__messages').boundingBox(), submit.boundingBox()])
+  expect(submitBounds!.y).toBeGreaterThanOrEqual(messageBounds!.y + messageBounds!.height - 1)
+  expect(submissions).toBe(0)
+
+  await password.fill('Abcdefghi12!')
+  await submit.click()
+  await expect.poll(() => submissions).toBe(1)
+  await expect(field.locator('.q-field__messages')).toContainText('密碼至少需要一個大寫英文字母（A-Z）。')
+  await expect(field.locator('.q-field__messages')).toContainText('密碼至少需要一個數字（0-9）。')
+  await expect(page.getByText('請確認輸入資料是否正確。', { exact: true })).toHaveCount(0)
+
+  await page.unroute('**/api/auth/register')
+  await page.route('**/api/auth/register', route => route.fulfill({ status: 409, json: 'Email is already registered.' }))
+  await password.fill('Abcdefghi123!')
+  await submit.click()
+  const emailField = page.locator('.q-field').filter({ has: page.locator('input[name="email"]') })
+  await expect(emailField.locator('.q-field__messages')).toContainText('此電子郵件已註冊。')
+})
+
+test('ledger and category API errors appear on their associated form fields', async ({ page }) => {
+  await page.goto('/categories')
+  await expect(page.getByRole('heading', { name: '分類管理' })).toBeVisible()
+  await page.getByRole('button', { name: '新增分類' }).click()
+  await page.getByLabel('分類名稱').fill('餐飲')
+  await page.getByRole('button', { name: '儲存' }).click()
+  const categoryField = page.locator('.q-field').filter({ has: page.locator('input[name="categoryName"]') })
+  await expect(categoryField.locator('.q-field__messages')).toContainText('相同類型已存在此分類名稱。')
+  await page.getByRole('button', { name: '取消' }).click()
+
+  await page.getByRole('tab', { name: '收支記帳' }).click()
+  await expect(page.getByTestId('balance')).toHaveText('0.00')
+  await page.route('**/api/transactions', route => route.request().method() === 'POST'
+    ? route.fulfill({ status: 400, json: { errors: { Amount: ['Amount must have at most two decimal places.'] } } })
+    : route.continue())
+  await page.getByRole('button', { name: '新增記帳', exact: true }).click()
+  await page.getByTestId('categoryId').click()
+  await page.getByRole('option', { name: '餐飲（支出）', exact: true }).click()
+  await page.getByLabel('金額').fill('1.25')
+  await page.getByRole('button', { name: '儲存', exact: true }).click()
+  const amountField = page.locator('.q-field').filter({ has: page.locator('input[name="amount"]') })
+  await expect(amountField.locator('.q-field__messages')).toContainText('金額最多只能有兩位小數。')
 })
 
 test('OpenAPI and Swagger UI', async ({ request, page }) => {
@@ -330,7 +471,7 @@ test('mobile ledger loads additional records and returns to top', async ({ page,
   expect((await request.post(base+'/api/ledger-data/import',{headers,data:{csv}})).status()).toBe(200)
   await page.setViewportSize({width:390,height:844})
   await page.goto('/login')
-  await page.getByLabel('電子郵件').fill(email); await page.getByLabel('密碼').fill(password)
+  await page.getByLabel('電子郵件').fill(email); await page.getByLabel('密碼', {exact:true}).fill(password)
   await page.getByRole('button',{name:'登入',exact:true}).click()
   const area = page.getByTestId('records-scroll'), records = page.getByTestId('transaction-row')
   await expect(records).toHaveCount(20)

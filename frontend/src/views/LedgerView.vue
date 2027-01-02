@@ -4,7 +4,7 @@ import { matAdd, matFilterList, matArrowUpward, matClose, matSave, matDelete, ma
 import { transactionsDashboard, transactionsCreate, transactionsDelete, transactionsPage, transactionsUpdate } from '../api/generated/sdk.gen'
 import type { CategoryResponse, SummaryResponse, TransactionResponse, TransactionsPageData, TransactionType } from '../api/generated/types.gen'
 import { categoryIcon, categoryTone } from '../categoryIcons'
-import { errorMessage } from '../api/errors'
+import { apiErrorDetails, errorMessage, remainingErrorMessage, type FieldErrors } from '../api/errors'
 import { useLocaleStore } from '../stores/locale'
 import { useAuthStore } from '../stores/auth'
 const locale = useLocaleStore()
@@ -16,6 +16,7 @@ const summary = ref<SummaryResponse | null>(null)
 const loading = ref(true), busy = ref(false), dialog = ref(false), filterOpen = ref(false), picker = ref(false)
 const pickerMode = ref<'record' | 'filter'>('record')
 const error = ref(''), formError = ref('')
+const fieldErrors = ref<FieldErrors>({})
 const deleting = ref<TransactionResponse | null>(null)
 const editId = ref<number | string | null>(null)
 const scrollArea = ref<HTMLElement | null>(null)
@@ -48,7 +49,7 @@ function openPicker(mode: 'record' | 'filter') {
 }
 function selectCategory(value: string) {
   if (pickerMode.value === 'filter') filters.value.categoryId = value
-  else form.value.categoryId = value
+  else { form.value.categoryId = value; delete fieldErrors.value.categoryId }
   picker.value = false
 }
 const filterTypeOptions = computed(() => [{ label: t('ledger.all'), value: '' }, { label: t('ledger.income'), value: 'Income' }, { label: t('ledger.expense'), value: 'Expense' }])
@@ -86,15 +87,19 @@ async function more(_index: number, done: (stop?: boolean) => void) {
 function search() { applied.value = { ...filters.value }; filterOpen.value = false; void load() }
 function reset() { filters.value = { from: '', to: '', categoryId: '', type: '' }; dateRange.value = null; search() }
 function open(row?: TransactionResponse) {
-  formError.value = ''; editId.value = row?.id ?? null
+  formError.value = ''; fieldErrors.value = {}; editId.value = row?.id ?? null
   form.value = row ? {categoryId: String(row.categoryId), amount: String(row.amount), date: row.date, time: row.time?.slice(0,5) ?? '', note: row.note ?? ''} : {categoryId: '', amount: '', date: dateToday(), time: new Date().toTimeString().slice(0,5), note: ''}
   dialog.value = true
 }
 async function save() {
-  formError.value = ''; busy.value = true
+  formError.value = ''; fieldErrors.value = {}; busy.value = true
   const body = { categoryId: Number(form.value.categoryId), amount: Number(form.value.amount), date: form.value.date, time: form.value.time ? `${form.value.time}:00` : null, note: form.value.note || null }
   try { if (editId.value === null) await transactionsCreate({body, throwOnError: true}); else await transactionsUpdate({path: {id: Number(editId.value)},body,throwOnError:true}); dialog.value = false; await load() }
-  catch(e) { formError.value = errorMessage(e) } finally { busy.value = false }
+  catch(e) {
+    const details = apiErrorDetails(e)
+    fieldErrors.value = details.fields
+    formError.value = remainingErrorMessage(details, ['categoryId', 'amount', 'date', 'time', 'note'])
+  } finally { busy.value = false }
 }
 function askDelete() { deleting.value = rows.value.find(row => row.id === editId.value) ?? null; dialog.value = false; formError.value = '' }
 async function remove() { if (!deleting.value) return; busy.value = true; try { await transactionsDelete({path:{id:Number(deleting.value.id)},throwOnError:true}); deleting.value = null; await load() } catch(e) {formError.value = errorMessage(e)} finally {busy.value = false} }
@@ -156,9 +161,14 @@ onMounted(load)
   <q-dialog v-model="dialog" :persistent="busy"><q-card class="dialog"><q-card-section><h2>{{editId===null?t('ledger.add'):t('ledger.edit')}}</h2></q-card-section><q-card-section>
     <q-form class="q-gutter-y-md" @submit="save"><q-banner v-if="formError" class="bg-red-1 text-negative" role="alert">{{formError}}</q-banner>
       <q-btn outline class="full-width" :icon="categoryIcon(selected?.icon ?? 'category')" :label="selected?.name ?? t('category.label')" data-testid="categoryId" @click="openPicker('record')"/>
-      <q-input v-model="form.amount" outlined :label="t('ledger.amount')" name="amount" type="number" min="0.01" max="999999999999.99" step="0.01" :rules="[v=>Number(v)>=0.01||t('common.amountRequired')]"/>
-      <div class="row q-col-gutter-sm"><q-input class="col-7" v-model="form.date" outlined :label="t('ledger.date')" name="date" type="date" stack-label :rules="[v=>!!v||t('common.dateRequired')]"/><q-input class="col-5" v-model="form.time" outlined :label="t('ledger.time')" type="time" stack-label/></div>
-      <q-input v-model="form.note" outlined :label="t('ledger.note')" name="note" type="textarea" maxlength="500"/>
+      <p v-if="fieldErrors.categoryId?.length" class="text-negative field-error-text" role="alert">{{fieldErrors.categoryId.join('\n')}}</p>
+      <q-input v-model="form.amount" outlined :label="t('ledger.amount')" name="amount" type="number" min="0.01" max="999999999999.99" step="0.01" :rules="[v=>Number(v)>=0.01||t('common.amountRequired')]"
+        hide-bottom-space :error="!!fieldErrors.amount?.length" :error-message="fieldErrors.amount?.join('\n')" @update:model-value="delete fieldErrors.amount"/>
+      <div class="row q-col-gutter-sm"><q-input class="col-7" v-model="form.date" outlined :label="t('ledger.date')" name="date" type="date" stack-label :rules="[v=>!!v||t('common.dateRequired')]"
+        hide-bottom-space :error="!!fieldErrors.date?.length" :error-message="fieldErrors.date?.join('\n')" @update:model-value="delete fieldErrors.date"/><q-input class="col-5" v-model="form.time" outlined :label="t('ledger.time')" type="time" stack-label
+        hide-bottom-space :error="!!fieldErrors.time?.length" :error-message="fieldErrors.time?.join('\n')" @update:model-value="delete fieldErrors.time"/></div>
+      <q-input v-model="form.note" outlined :label="t('ledger.note')" name="note" type="textarea" maxlength="500"
+        hide-bottom-space :error="!!fieldErrors.note?.length" :error-message="fieldErrors.note?.join('\n')" @update:model-value="delete fieldErrors.note"/>
       <div class="row justify-end q-gutter-sm"><q-btn v-if="editId!==null" round flat color="negative" :icon="matDelete" :aria-label="t('common.delete')" @click="askDelete"/><q-btn round flat :icon="matClose" :aria-label="t('common.cancel')" @click="dialog=false"/><q-btn round color="primary" type="submit" :icon="matSave" :aria-label="t('common.save')" :disable="!selected" :loading="busy"/></div>
     </q-form></q-card-section></q-card></q-dialog>
   <q-dialog v-model="picker">

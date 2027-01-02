@@ -62,6 +62,16 @@ export type LoginRequest = {
     password: string;
 };
 
+export type PasswordPolicyResponse = {
+    minimumLength: number | string;
+    maximumLength: number | string;
+    requireUppercase: boolean;
+    requireLowercase: boolean;
+    requireDigit: boolean;
+    requireNonAlphanumeric: boolean;
+    requiredUniqueChars: number | string;
+};
+
 export type RegisterRequest = {
     email: string;
     password: string;
@@ -128,6 +138,22 @@ export type GetApiStatusResponses = {
      */
     200: unknown;
 };
+
+export type AuthPasswordPolicyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/password-policy';
+};
+
+export type AuthPasswordPolicyResponses = {
+    /**
+     * OK
+     */
+    200: PasswordPolicyResponse;
+};
+
+export type AuthPasswordPolicyResponse = AuthPasswordPolicyResponses[keyof AuthPasswordPolicyResponses];
 
 export type AuthSessionData = {
     body?: never;
