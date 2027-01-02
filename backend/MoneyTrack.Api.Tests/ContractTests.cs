@@ -68,6 +68,41 @@ public class ContractTests
         Assert.Equal(expected, IsValid(new RegisterRequest { Email = email, Password = password }));
     }
 
+    [Theory]
+    [InlineData("test@gmai", false)]
+    [InlineData("person", false)]
+    [InlineData("person@@example.com", false)]
+    [InlineData("person@example..com", false)]
+    [InlineData("person@-example.com", false)]
+    [InlineData("person@example-.com", false)]
+    [InlineData("person@example.c", false)]
+    [InlineData("person@example.123", false)]
+    [InlineData("person..name@example.com", false)]
+    [InlineData(".person@example.com", false)]
+    [InlineData("person name@example.com", false)]
+    [InlineData("person@example.com ", false)]
+    [InlineData("person@example.invalid", true)]
+    [InlineData("person.name+tag@sub.example.com", true)]
+    [InlineData("person_name@example.co.uk", true)]
+    [InlineData("person@example.XN--P1AI", true)]
+    public void LoginAndRegistrationUseSameEmailRules(string email, bool expected)
+    {
+        const string password = "Ab1!xyZ9";
+        Assert.Equal(expected, IsValid(new RegisterRequest { Email = email, Password = password }));
+        Assert.Equal(expected, IsValid(new LoginRequest { Email = email, Password = password }));
+    }
+
+    [Fact]
+    public void EmailLimitsLocalPartAndDomainLabelLength()
+    {
+        const string password = "Ab1!xyZ9";
+        foreach (var email in new[] { new string('a', 65) + "@example.com", "a@" + new string('b', 64) + ".com" })
+        {
+            Assert.False(IsValid(new RegisterRequest { Email = email, Password = password }));
+            Assert.False(IsValid(new LoginRequest { Email = email, Password = password }));
+        }
+    }
+
     private static bool IsValid(object value) =>
         Validator.TryValidateObject(value, new ValidationContext(value), [], validateAllProperties: true);
 }

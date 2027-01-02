@@ -474,6 +474,162 @@ namespace MoneyTrack.Api.Data.Migrations
                         new
                         {
                             Locale = "zh-TW",
+                            Key = "auth.passwordMin",
+                            Value = "密碼至少需要 {count} 個字元。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordMin",
+                            Value = "Password must contain at least {count} characters."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.passwordMax",
+                            Value = "密碼最多可有 {count} 個字元。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordMax",
+                            Value = "Password must contain at most {count} characters."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.passwordUpper",
+                            Value = "密碼至少需要一個大寫英文字母（A-Z）。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordUpper",
+                            Value = "Password must contain at least one uppercase letter (A-Z)."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.passwordLower",
+                            Value = "密碼至少需要一個小寫英文字母（a-z）。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordLower",
+                            Value = "Password must contain at least one lowercase letter (a-z)."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.passwordDigit",
+                            Value = "密碼至少需要一個數字（0-9）。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordDigit",
+                            Value = "Password must contain at least one digit (0-9)."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.passwordSymbol",
+                            Value = "密碼至少需要一個特殊字元。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordSymbol",
+                            Value = "Password must contain at least one non-alphanumeric character."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.passwordUnique",
+                            Value = "密碼至少需要 {count} 個不同的字元。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordUnique",
+                            Value = "Password must contain at least {count} distinct characters."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.passwordShow",
+                            Value = "顯示密碼"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordShow",
+                            Value = "Show password"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.passwordHide",
+                            Value = "隱藏密碼"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordHide",
+                            Value = "Hide password"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.passwordPolicyUnavailable",
+                            Value = "無法取得密碼規則，請重試。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.passwordPolicyUnavailable",
+                            Value = "Unable to load password requirements. Please retry."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.currentPasswordWrong",
+                            Value = "目前密碼不正確。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.currentPasswordWrong",
+                            Value = "The current password is incorrect."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.invalidCredentials",
+                            Value = "電子郵件或密碼不正確。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.invalidCredentials",
+                            Value = "Incorrect email or password."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.emailDuplicate",
+                            Value = "此電子郵件已註冊。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.emailDuplicate",
+                            Value = "This email address is already registered."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
                             Key = "auth.emailRequired",
                             Value = "請輸入電子郵件"
                         },
@@ -482,6 +638,18 @@ namespace MoneyTrack.Api.Data.Migrations
                             Locale = "en-US",
                             Key = "auth.emailRequired",
                             Value = "Enter your email"
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "auth.emailInvalid",
+                            Value = "請輸入有效的電子郵件格式（例如 name@example.com）。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "auth.emailInvalid",
+                            Value = "Enter a valid email address (for example, name@example.com)."
                         },
                         new
                         {
@@ -1298,6 +1466,246 @@ namespace MoneyTrack.Api.Data.Migrations
                             Locale = "en-US",
                             Key = "error.invalid",
                             Value = "Check the entered information."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.rateLimit",
+                            Value = "操作過於頻繁，請稍候再試。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.rateLimit",
+                            Value = "Too many requests. Please try again later."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.csrf",
+                            Value = "缺少安全驗證標頭，請重新整理後再試。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.csrf",
+                            Value = "The required security header is missing. Refresh and try again."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.categoryDuplicate",
+                            Value = "相同類型已存在此分類名稱。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.categoryDuplicate",
+                            Value = "A category with the same name and type already exists."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.categoryTypeImmutable",
+                            Value = "分類類型無法修改，請新增另一種類型的分類。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.categoryTypeImmutable",
+                            Value = "The category type cannot be changed. Create another category."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.categoryInUse",
+                            Value = "此分類仍有記帳紀錄，無法刪除。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.categoryInUse",
+                            Value = "This category is used by transactions and cannot be deleted."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.categoryMissing",
+                            Value = "選擇的分類不存在，請重新選擇。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.categoryMissing",
+                            Value = "The selected category does not exist. Select another category."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.amountPrecision",
+                            Value = "金額最多只能有兩位小數。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.amountPrecision",
+                            Value = "Amount must have at most two decimal places."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.amountRange",
+                            Value = "金額須介於 0.01 至 999999999999.99。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.amountRange",
+                            Value = "Amount must be between 0.01 and 999999999999.99."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.dateRange",
+                            Value = "日期須介於 1000-01-01 至 9999-12-31。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.dateRange",
+                            Value = "Date must be between 1000-01-01 and 9999-12-31."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.dateOrder",
+                            Value = "開始日期不得晚於結束日期。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.dateOrder",
+                            Value = "Start date must be on or before the end date."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.csvHeader",
+                            Value = "CSV 欄位格式不正確，請依照匯入範例。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.csvHeader",
+                            Value = "The CSV columns are incorrect. Follow the import example."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.csvRows",
+                            Value = "CSV 資料列無效或超過 5000 筆。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.csvRows",
+                            Value = "Invalid CSV rows or more than 5000 records."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.csvRow",
+                            Value = "CSV 第 {count} 列資料格式不正確。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.csvRow",
+                            Value = "Invalid CSV data on row {count}."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.csvTime",
+                            Value = "CSV 時間格式不正確。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.csvTime",
+                            Value = "Invalid CSV time."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.csvQuoting",
+                            Value = "CSV 引號格式不正確。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.csvQuoting",
+                            Value = "Invalid CSV quoting."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.csvConflict",
+                            Value = "匯入失敗，未新增任何紀錄。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.csvConflict",
+                            Value = "Import failed. No records were imported."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.unsupportedLanguage",
+                            Value = "不支援選擇的語言。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.unsupportedLanguage",
+                            Value = "The selected language is unsupported."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.fieldRequired",
+                            Value = "{field}為必填欄位。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.fieldRequired",
+                            Value = "{field} is required."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.fieldMax",
+                            Value = "{field}最多可有 {count} 個字元。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.fieldMax",
+                            Value = "{field} may contain at most {count} characters."
+                        },
+                        new
+                        {
+                            Locale = "zh-TW",
+                            Key = "error.fieldInvalid",
+                            Value = "{field}格式或數值不正確。"
+                        },
+                        new
+                        {
+                            Locale = "en-US",
+                            Key = "error.fieldInvalid",
+                            Value = "{field} has an invalid format or value."
                         },
                         new
                         {

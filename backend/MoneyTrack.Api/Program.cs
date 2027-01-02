@@ -10,6 +10,7 @@ using Microsoft.OpenApi;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MoneyTrack.Api.Auth;
+using MoneyTrack.Api.Contracts;
 using MoneyTrack.Api.Data;
 using MoneyTrack.Api.Demo;
 using MoneyTrack.Api.Models;
@@ -105,7 +106,12 @@ builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("mysql");
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
 {
     options.User.RequireUniqueEmail = true;
-    options.Password.RequiredLength = 8;
+    options.Password.RequiredLength = AccountPassword.MinimumLength;
+    options.Password.RequireUppercase = true;
+    options.Password.RequireLowercase = true;
+    options.Password.RequireDigit = true;
+    options.Password.RequireNonAlphanumeric = true;
+    options.Password.RequiredUniqueChars = 1;
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     options.Lockout.AllowedForNewUsers = true;

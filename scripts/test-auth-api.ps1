@@ -41,8 +41,19 @@ try {
     Request GET '/api/categories' 401
     Request GET '/api/transactions' 401
     Pass 'Unauthenticated ledger access denied'
+    $policy = Request GET '/api/auth/password-policy' 200
+    Assert ($policy.minimumLength -eq 8 -and $policy.maximumLength -eq 128 -and $policy.requireUppercase -and $policy.requireLowercase -and $policy.requireDigit -and $policy.requireNonAlphanumeric -and $policy.requiredUniqueChars -eq 1) 'Password policy matches the configured Identity rules'
     Request POST '/api/auth/register' 400 @{email=$emailA;password=$password} $null $null $false
     Request POST '/api/auth/register' 400 @{email=$emailA;password='weak'}
+    foreach ($invalidPassword in @('lowercase123!', 'UPPERCASE123!', 'LettersOnly!', 'Letters1234')) {
+        Request POST '/api/auth/register' 400 @{email=$emailA;password=$invalidPassword}
+    }
+    Pass 'Identity rejects each missing password character class'
+    foreach ($invalidEmail in @('test@gmai', 'person@@example.com', 'person@example..com', 'person@-example.com')) {
+        Request POST '/api/auth/register' 400 @{email=$invalidEmail;password=$password}
+        Request POST '/api/auth/login' 400 @{email=$invalidEmail;password=$password}
+    }
+    Pass 'Registration and login reject malformed email addresses'
     $a = Request POST '/api/auth/register' 201 @{email=$emailA;password=$password}
     $b = Request POST '/api/auth/register' 201 @{email=$emailB;password=$password}
     Assert ($a.roles -contains 'Member' -and $a.id -ne $b.id) 'Registration and default role'

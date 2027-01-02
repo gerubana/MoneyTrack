@@ -19,6 +19,16 @@ public sealed class AuthController(
     UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn,
     TokenService tokens, MoneyTrackDbContext db, IWebHostEnvironment environment) : ControllerBase
 {
+    [HttpGet("password-policy")]
+    [AllowAnonymous]
+    public ActionResult<PasswordPolicyResponse> PasswordPolicy()
+    {
+        var policy = users.Options.Password;
+        return new PasswordPolicyResponse(policy.RequiredLength, AccountPassword.MaximumLength,
+            policy.RequireUppercase, policy.RequireLowercase, policy.RequireDigit,
+            policy.RequireNonAlphanumeric, policy.RequiredUniqueChars);
+    }
+
     [HttpPost("session")]
     [AllowAnonymous]
     public async Task<ActionResult<TokenResponse>> Session(CancellationToken cancellationToken)
