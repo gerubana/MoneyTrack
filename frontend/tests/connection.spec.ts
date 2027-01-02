@@ -67,6 +67,45 @@ test('a connection failure during ledger reload removes every metric and record'
   await expect(page.getByTestId('balance')).toHaveText('0.00')
 })
 
+test('a removed category chunk reloads the requested route and recovers', async ({ page }) => {
+  await page.goto('/ledger')
+  await expect(page.getByTestId('balance')).toHaveText('0.00')
+  let requests = 0
+  await page.route(/\/(?:assets\/CategoriesView-[^/]+\.js|src\/views\/CategoriesView\.vue)(?:\?.*)?$/, async route => {
+    requests++
+    if (requests === 1) await route.fulfill({ status: 200, contentType: 'text/html', body: '<html>Old chunk is unavailable</html>' })
+    else await route.continue()
+  })
+  await page.getByRole('tab', { name: '分類管理' }).click()
+  await expect(page).toHaveURL(/\/categories$/)
+  await expect(page.getByRole('heading', { name: '分類管理' })).toBeVisible()
+  expect(requests).toBeGreaterThanOrEqual(2)
+  await expect(page.getByTestId('category-row')).toHaveCount(15)
+})
+
+test('a persistently missing category chunk shows reconnect instead of reloading forever', async ({ page }) => {
+  await page.goto('/ledger')
+  await expect(page.getByTestId('balance')).toHaveText('0.00')
+  let requests = 0
+  await page.route(/\/(?:assets\/CategoriesView-[^/]+\.js|src\/views\/CategoriesView\.vue)(?:\?.*)?$/, async route => {
+    requests++
+    await route.fulfill({ status: 404, contentType: 'text/html', body: 'Asset unavailable' })
+  })
+  await page.getByRole('tab', { name: '分類管理' }).click()
+  await expect(page.getByTestId('connection-error')).toBeVisible()
+  expect(requests).toBe(2)
+})
+
+test('a built site returns an HTTP 404 for a missing JavaScript asset', async ({ request }) => {
+  const version = await request.get('/version.json')
+  test.skip(!version.headers()['content-type']?.includes('application/json'), 'Vite development server has no built manifest')
+  const missing = await request.get('/assets/moneytrack-missing-chunk.js')
+  expect(missing.status()).toBe(404)
+  const page = await request.get('/categories')
+  expect(page.ok()).toBeTruthy()
+  expect(page.headers()['content-type']).toContain('text/html')
+})
+
 test('account actions have visible icon labels and align with each card at mobile and desktop widths', async ({ page }) => {
   await page.goto('/account')
   for (const width of [390, 590, 1280]) {
